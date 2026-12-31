@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="HORSE Anki" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>HORSE — Anki Hard-Mode Trainer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --tile-g: #538d4e;
+      --tile-y: #c9b458;
+      --tile-b: #787c7e;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-radius: 6px;
+      color: #ffffff;
+      user-select: none;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.08);
+    }
+    .tile-G { background-color: var(--tile-g); }
+    .tile-Y { background-color: var(--tile-y); }
+    .tile-B { background-color: var(--tile-b); }
+
+    .tile-lg { width: 52px; height: 52px; font-size: 1.5rem; }
+    @media (min-width: 640px) {
+      .tile-lg { width: 64px; height: 64px; font-size: 1.85rem; }
+    }
+    .tile-xs { width: 22px; height: 22px; font-size: 0.65rem; border-radius: 3px; box-shadow: none; }
+
+    .answer-reveal {
+      animation: fadeSlideIn 0.2s ease-out;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .pill-btn.active {
+      background-color: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="flex gap-1" aria-hidden="true">
+          <span class="tile tile-xs tile-G">H</span>
+          <span class="tile tile-xs tile-Y">O</span>
+          <span class="tile tile-xs tile-B">R</span>
+          <span class="tile tile-xs tile-G">S</span>
+          <span class="tile tile-xs tile-Y">E</span>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+            HORSE Anki Trainer
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500">131 trainable patterns · Daily SM-2 spaced repetition</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg" aria-label="Views">
+        <button id="tab-train" class="tab-btn active px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition" type="button">
+          Study
+        </button>
+        <button id="tab-explore" class="tab-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition" type="button">
+          Patterns
+        </button>
+        <button id="tab-stats" class="tab-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition" type="button">
+          Stats
+        </button>
+        <button id="tab-settings" class="tab-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition" type="button">
+          Settings
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-50 hidden bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg whitespace-nowrap"></div>
+
+    <!-- STUDY VIEW -->
+    <section id="view-train" class="space-y-4">
+      <!-- Deck & Anki Counts Bar -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5" id="deck-filters">
+            <button data-deck="today" class="pill-btn active px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              Today's Due
+            </button>
+            <button data-deck="top12" class="pill-btn px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              Top 12 (61.5%)
+            </button>
+            <button data-deck="top30" class="pill-btn px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              Top 30 (80.4%)
+            </button>
+            <button data-deck="multi" class="pill-btn px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              n ≥ 3 (82)
+            </button>
+            <button data-deck="probes" class="pill-btn px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              Probes (20)
+            </button>
+            <button data-deck="all" class="pill-btn px-2.5 py-1 text-xs font-semibold rounded-full border border-slate-200 text-slate-700 hover:bg-slate-50 transition" type="button">
+              All 131
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-mode-toggle" class="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition" type="button">
+              Mode: Flip
+            </button>
+            <button id="btn-shuffle" class="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" type="button">
+              Shuffle
+            </button>
+          </div>
+        </div>
+
+        <!-- Anki New / Learning / Review counters + Progress bar -->
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <div class="flex items-center gap-3">
+              <span class="text-blue-600" title="New cards remaining in this queue">New: <span id="cnt-new">0</span></span>
+              <span class="text-rose-600" title="Learning or relearning cards due">Learn: <span id="cnt-learn">0</span></span>
+              <span class="text-emerald-700" title="Graduated review cards due">Review: <span id="cnt-review">0</span></span>
+            </div>
+            <div class="text-slate-500 font-medium">
+              <span id="deck-counter">Card 1 of 10</span> · <span id="streak-pill" class="text-amber-600 font-bold">0d streak</span>
+            </div>
+          </div>
+          <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="bar-good" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+            <div id="bar-learn" class="h-full bg-rose-500 transition-all duration-300" style="width:0%"></div>
+            <div id="bar-new" class="h-full bg-blue-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session Complete / Empty State -->
+      <div id="card-empty" class="hidden bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center space-y-4">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-xl">✓</div>
+        <div class="space-y-1">
+          <p id="empty-title" class="text-xl font-extrabold text-slate-900">Daily queue complete!</p>
+          <p id="empty-subtitle" class="text-sm text-slate-500">All scheduled cards for today are done. Come back tomorrow or raise your daily limit in Settings.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 max-w-sm mx-auto text-center">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Today Reviews</div>
+            <div id="sess-today-rev" class="text-base font-extrabold text-emerald-700">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Today New</div>
+            <div id="sess-today-new" class="text-base font-extrabold text-blue-600">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Streak</div>
+            <div id="sess-streak" class="text-base font-extrabold text-amber-600">0d</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button id="btn-study-ahead" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition" type="button">
+            +5 Extra New Cards
+          </button>
+          <button id="btn-restart-deck" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" type="button">
+            Practice Top 12
+          </button>
+        </div>
+      </div>
+
+      <!-- Flashcard Container -->
+      <div id="card-container">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <!-- Card Front -->
+          <div class="p-5 sm:p-8 flex flex-col items-center text-center space-y-5">
+            <div class="flex items-center justify-between w-full text-xs">
+              <div class="flex items-center gap-2">
+                <span id="card-badge-status" class="px-2.5 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800">New</span>
+                <span id="card-badge-ease" class="text-[11px] font-medium text-slate-400"></span>
+              </div>
+              <span id="card-badge-freq" class="font-semibold text-slate-500">279 answers · 12.1%</span>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-xs uppercase tracking-wider font-bold text-slate-400">Guess 1 Feedback</p>
+              <div id="card-tiles" class="flex items-center justify-center gap-2 sm:gap-2.5"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm" id="card-constraints"></div>
+
+            <!-- Type-to-test input (shown only in Quiz mode) -->
+            <form id="quiz-form" class="hidden w-full max-w-xs space-y-2">
+              <div class="flex gap-2">
+                <input
+                  id="quiz-input"
+                  type="text"
+                  maxlength="5"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Type 5-letter guess..."
+                  class="flex-1 px-3 py-2 text-center uppercase font-bold tracking-widest border-2 border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 text-base"
+                />
+                <button type="submit" class="px-4 py-2 font-bold text-sm bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition">
+                  Check
+                </button>
+              </div>
+              <p id="quiz-feedback" class="text-xs font-semibold min-h-[18px]"></p>
+            </form>
+
+            <!-- Flip Button -->
+            <button id="btn-flip" class="px-6 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800 active:scale-[0.98] transition shadow-sm" type="button">
+              Show Answer <span class="text-slate-400 font-normal ml-1">(Space)</span>
+            </button>
+          </div>
+
+          <!-- Card Back -->
+          <div id="card-back" class="hidden border-t border-slate-200 bg-slate-50 p-5 sm:p-8 space-y-5 answer-reveal">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-wider font-bold text-emerald-700">Optimal 2nd Word</p>
+                <div class="flex items-center gap-2.5 mt-1">
+                  <span id="ans-word" class="text-3xl sm:text-4xl font-extrabold tracking-widest text-slate-900">PLAIT</span>
+                  <span id="ans-type-badge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">Valid Answer</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                  <div class="text-[11px] font-semibold text-slate-400 uppercase">Entropy</div>
+                  <div id="ans-entropy" class="text-sm sm:text-base font-extrabold text-slate-900">5.626</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                  <div class="text-[11px] font-semibold text-slate-400 uppercase">E[rem]</div>
+                  <div id="ans-exprem" class="text-sm sm:text-base font-extrabold text-slate-900">8.6</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                  <div class="text-[11px] font-semibold text-slate-400 uppercase">Max Bkt</div>
+                  <div id="ans-maxb" class="text-sm sm:text-base font-extrabold text-slate-900">21</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="ans-alt-box" class="hidden bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span><strong>Note:</strong> <span id="ans-alt-best"></span> is a non-answer probe. Best valid answer:</span>
+              <span class="font-extrabold tracking-wider text-sm" id="ans-alt-word"></span>
+            </div>
+
+            <div class="space-y-1.5">
+              <p class="text-xs font-bold text-slate-500 uppercase tracking-wide">Top Candidates (Hard Mode)</p>
+              <div id="ans-top3" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <p id="ans-rem-label" class="text-xs font-bold text-slate-500 uppercase tracking-wide">Possible Answers</p>
+              <div id="ans-rem-list" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Anki 4-Button Rating Bar with Live Intervals -->
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button data-rate="again" class="rate-btn flex flex-col items-center justify-center py-2.5 px-3 rounded-xl bg-rose-100 text-rose-900 hover:bg-rose-200 active:scale-[0.98] transition" type="button">
+                  <span class="text-xs sm:text-sm font-extrabold">Again <span class="font-normal opacity-70">(1)</span></span>
+                  <span id="int-again" class="text-[11px] font-semibold opacity-80 mt-0.5">&lt; 1m</span>
+                </button>
+                <button data-rate="hard" class="rate-btn flex flex-col items-center justify-center py-2.5 px-3 rounded-xl bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-[0.98] transition" type="button">
+                  <span class="text-xs sm:text-sm font-extrabold">Hard <span class="font-normal opacity-70">(2)</span></span>
+                  <span id="int-hard" class="text-[11px] font-semibold opacity-80 mt-0.5">6m</span>
+                </button>
+                <button data-rate="good" class="rate-btn flex flex-col items-center justify-center py-2.5 px-3 rounded-xl bg-emerald-100 text-emerald-900 hover:bg-emerald-200 active:scale-[0.98] transition" type="button">
+                  <span class="text-xs sm:text-sm font-extrabold">Good <span class="font-normal opacity-70">(3)</span></span>
+                  <span id="int-good" class="text-[11px] font-semibold opacity-80 mt-0.5">10m</span>
+                </button>
+                <button data-rate="easy" class="rate-btn flex flex-col items-center justify-center py-2.5 px-3 rounded-xl bg-sky-100 text-sky-900 hover:bg-sky-200 active:scale-[0.98] transition" type="button">
+                  <span class="text-xs sm:text-sm font-extrabold">Easy <span class="font-normal opacity-70">(4)</span></span>
+                  <span id="int-easy" class="text-[11px] font-semibold opacity-80 mt-0.5">4d</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prev/Next Navigation -->
+      <div class="flex items-center justify-between pt-1">
+        <button id="btn-prev" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition" type="button">
+          ← Prev
+        </button>
+        <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-400 font-medium">
+          <span><kbd class="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded">Space</kbd> Flip</span>
+          <span><kbd class="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded">1</kbd>–<kbd class="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded">4</kbd> Rate</span>
+          <span><kbd class="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded">→</kbd> Skip</span>
+        </div>
+        <button id="btn-next" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition" type="button">
+          Next →
+        </button>
+      </div>
+    </section>
+
+    <!-- PATTERNS EXPLORER VIEW -->
+    <section id="view-explore" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 shadow-sm flex flex-wrap items-center gap-3 justify-between">
+        <input
+          id="explore-search"
+          type="text"
+          placeholder="Search pattern (e.g. BGY) or word..."
+          class="w-full sm:w-72 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900"
+        />
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5 font-medium text-slate-600 cursor-pointer">
+            <input id="explore-probes-only" type="checkbox" class="rounded border-slate-300" />
+            Probes only
+          </label>
+          <select id="explore-sort" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700 font-medium">
+            <option value="freq">Sort: Most Frequent (n)</option>
+            <option value="due">Sort: Next Due</option>
+            <option value="entropy">Sort: Highest Entropy (H)</option>
+            <option value="pattern">Sort: Pattern (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                <th class="py-3 px-4">Pattern</th>
+                <th class="py-3 px-3">Answers</th>
+                <th class="py-3 px-3">Optimal</th>
+                <th class="py-3 px-3">Entropy</th>
+                <th class="py-3 px-3">State</th>
+                <th class="py-3 px-3">Next Due</th>
+                <th class="py-3 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="explore-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+        <div id="explore-count" class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 font-medium"></div>
+      </div>
+    </section>
+
+    <!-- STATS VIEW -->
+    <section id="view-stats" class="hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">Graduated</div>
+          <div id="stat-mastered" class="text-2xl font-extrabold text-emerald-700 mt-1">0 / 131</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">Game Coverage</div>
+          <div id="stat-coverage" class="text-2xl font-extrabold text-slate-900 mt-1">0.0%</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">Daily Streak</div>
+          <div id="stat-streak" class="text-2xl font-extrabold text-amber-600 mt-1">0 days</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">Today Reviews</div>
+          <div id="stat-today" class="text-2xl font-extrabold text-slate-900 mt-1">0 / 50</div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Cumulative Game Coverage Curve</h2>
+          <p class="text-xs text-slate-500">Top 12 patterns cover 61.5% of all Wordle answers; top 30 cover 80.4%.</p>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="coverage-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Autosave & Backup</h3>
+              <span id="storage-status-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">Checking...</span>
+            </div>
+            <p id="storage-status-desc" class="text-xs text-slate-500">Ratings, daily streak, and Anki settings save automatically when browser storage is enabled.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-export-progress" class="px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition" type="button">
+              Copy Backup
+            </button>
+            <button id="btn-toggle-import" class="px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" type="button">
+              Import Backup
+            </button>
+            <button id="btn-reset-progress" class="px-3.5 py-2 text-xs font-bold rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition" type="button">
+              Reset All
+            </button>
+          </div>
+        </div>
+        <div id="import-box" class="hidden pt-2 border-t border-slate-100 space-y-2">
+          <textarea id="import-textarea" rows="3" placeholder='Paste backup JSON here...' class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900"></textarea>
+          <div class="flex items-center justify-end gap-2">
+            <button id="btn-cancel-import" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:bg-slate-100" type="button">Cancel</button>
+            <button id="btn-apply-import" class="px-3 py-1.5 text-xs font-bold rounded-md bg-slate-900 text-white hover:bg-slate-800" type="button">Load Backup</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW (ANKI CUSTOMIZER) -->
+    <section id="view-settings" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Anki Deck Options (SM-2)</h2>
+            <p class="text-xs text-slate-500">Customize daily limits, learning steps, and interval multipliers.</p>
+          </div>
+          <button id="btn-reset-settings" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition" type="button">
+            Reset Defaults
+          </button>
+        </div>
+
+        <form id="settings-form" class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">New cards / day</span>
+              <input id="set-new-per-day" type="number" min="1" max="131" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">How many unseen patterns enter Today's Due each day (default: 10).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Maximum reviews / day</span>
+              <input id="set-max-reviews" type="number" min="5" max="500" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Daily cap on graduated review cards (default: 50).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Learning steps (minutes)</span>
+              <input id="set-steps" type="text" placeholder="1, 10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Comma-separated steps before graduation (e.g. <code>1, 10</code> or <code>1, 10, 30</code>).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">New card order</span>
+              <select id="set-new-order" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-slate-900">
+                <option value="freq">Most frequent Wordle patterns first</option>
+                <option value="random">Random / Shuffled</option>
+              </select>
+              <span class="text-[11px] text-slate-400">Frequency order teaches 61.5% of games in the first 12 cards.</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Graduating interval (days)</span>
+              <input id="set-grad-int" type="number" min="1" max="30" step="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Days until next review after passing final learning step (default: 1).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Easy interval (days)</span>
+              <input id="set-easy-int" type="number" min="1" max="60" step="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Immediate interval when pressing Easy on a new/learning card (default: 4).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Starting ease (%)</span>
+              <input id="set-ease" type="number" min="130" max="400" step="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Anki default is 250%. Higher = longer spacing between reviews.</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Interval modifier (%)</span>
+              <input id="set-int-mod" type="number" min="50" max="200" step="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Global multiplier for all review intervals (default: 100%).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Hard multiplier (%)</span>
+              <input id="set-hard-mult" type="number" min="100" max="150" step="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Review interval multiplier for Hard (default: 120%).</span>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-xs font-bold text-slate-700">Easy bonus (%)</span>
+              <input id="set-easy-bonus" type="number" min="100" max="200" step="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+              <span class="text-[11px] text-slate-400">Extra multiplier for Easy on review cards (default: 130%).</span>
+            </label>
+          </div>
+
+          <div class="flex justify-end pt-2 border-t border-slate-100">
+            <button type="submit" class="px-5 py-2.5 text-sm font-bold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+              Save Options & Rebuild Queue
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const START_WORD = "HORSE";
+    const DATA = [{"p":"BBBBB","n":279,"pct":12.05,"cumPct":12.1,"best":"PLAIT","inC":true,"h":5.626,"maxH":8.124,"er":8.57,"mb":25,"ba":"PLAIT","baH":5.626,"t3":[{"w":"PLAIT","h":5.626,"er":8.57,"mb":25,"inC":true,"isA":true},{"w":"CLINT","h":5.625,"er":9.1,"mb":29,"inC":false,"isA":false},{"w":"DAINT","h":5.585,"er":8.86,"mb":24,"inC":false,"isA":false}],"ans":["ABACK","ADAPT","ADMIN","ADMIT","ADULT","AFFIX","AGAIN","AGING","ALBUM","ALIBI","ALIGN","ALLAY","AMITY","AMPLY","ANNUL","ANTIC","ANVIL","APING","APPLY","APTLY"]},{"p":"BBYBY","n":176,"pct":7.6,"cumPct":19.7,"best":"DETER","inC":true,"h":4.404,"maxH":7.459,"er":15.36,"mb":43,"ba":"DETER","baH":4.404,"t3":[{"w":"DETER","h":4.404,"er":15.36,"mb":43,"inC":true,"isA":true},{"w":"LEEAR","h":4.395,"er":12.85,"mb":32,"inC":false,"isA":false},{"w":"PETAR","h":4.386,"er":13.47,"mb":35,"inC":false,"isA":false}],"ans":["AFTER","AIDER","ALERT","ALTER","AMBER","ANGER","ARENA","AVERT","BAKER","BALER","BEARD","BLUER","BREAD","BREAK","BREED","BRIEF","BUYER","CAPER","CATER","CEDAR"]},{"p":"BBBBY","n":169,"pct":7.3,"cumPct":27.0,"best":"LEANT","inC":true,"h":5.314,"maxH":7.401,"er":5.65,"mb":15,"ba":"LEANT","baH":5.314,"t3":[{"w":"LEANT","h":5.314,"er":5.65,"mb":15,"inC":true,"isA":true},{"w":"DENET","h":5.312,"er":5.41,"mb":12,"inC":false,"isA":false},{"w":"DEALT","h":5.311,"er":5.83,"mb":15,"inC":true,"isA":true}],"ans":["ABBEY","ABLED","ADEPT","AGENT","ALIEN","ALLEY","AMEND","ANGEL","ANNEX","APNEA","BAGEL","BEADY","BEEFY","BEFIT","BEGAN","BEGAT","BEGET","BEGIN","BEGUN","BEING"]},{"p":"BBBBG","n":125,"pct":5.4,"cumPct":32.4,"best":"AGILE","inC":true,"h":4.626,"maxH":6.966,"er":6.65,"mb":14,"ba":"AGILE","baH":4.626,"t3":[{"w":"AGILE","h":4.626,"er":6.65,"mb":14,"inC":true,"isA":true},{"w":"EAGLE","h":4.598,"er":6.79,"mb":16,"inC":true,"isA":true},{"w":"ANILE","h":4.582,"er":6.9,"mb":14,"inC":false,"isA":false}],"ans":["ABATE","ABIDE","ACUTE","ADAGE","AGAPE","AGATE","AGILE","ALGAE","ALIKE","ALIVE","AMAZE","AMBLE","AMPLE","ANGLE","ANIME","ANKLE","APPLE","AWAKE","BADGE","BELIE"]},{"p":"BBBYB","n":122,"pct":5.27,"cumPct":37.6,"best":"SLANT","inC":true,"h":5.21,"maxH":6.931,"er":4.11,"mb":9,"ba":"SLANT","baH":5.21,"t3":[{"w":"SLANT","h":5.21,"er":4.11,"mb":9,"inC":true,"isA":true},{"w":"SAINT","h":5.157,"er":4.39,"mb":11,"inC":true,"isA":true},{"w":"SAULT","h":5.135,"er":4.3,"mb":9,"inC":false,"isA":false}],"ans":["ASSAY","BASAL","BASIC","BASIL","BASIN","BASIS","DUSKY","DUSTY","FICUS","GUSTY","LUPUS","LUSTY","MINUS","MUCUS","MUSIC","MUSKY","MUSTY","NASAL","NASTY","PASTA"]},{"p":"BBYBB","n":120,"pct":5.18,"cumPct":42.8,"best":"TRAIN","inC":true,"h":5.135,"maxH":6.907,"er":4.42,"mb":10,"ba":"TRAIN","baH":5.135,"t3":[{"w":"TRAIN","h":5.135,"er":4.42,"mb":10,"inC":true,"isA":true},{"w":"TRIAD","h":5.11,"er":4.93,"mb":13,"inC":true,"isA":true},{"w":"DRANT","h":5.049,"er":4.85,"mb":13,"inC":false,"isA":false}],"ans":["ALARM","ALTAR","ANGRY","APART","AUGUR","AWARD","BLURB","BLURT","BRAID","BRAIN","BRAND","BRAWL","BRAWN","BRIAR","BRICK","BRING","BRINK","BRINY","BRUNT","CAIRN"]},{"p":"BYBBB","n":89,"pct":3.84,"cumPct":46.7,"best":"TALON","inC":true,"h":5.053,"maxH":6.476,"er":3.13,"mb":6,"ba":"TALON","baH":5.053,"t3":[{"w":"TALON","h":5.053,"er":3.13,"mb":6,"inC":true,"isA":true},{"w":"ABOON","h":5.023,"er":3.25,"mb":6,"inC":false,"isA":false},{"w":"BATON","h":4.956,"er":3.54,"mb":7,"inC":true,"isA":true}],"ans":["ABBOT","ABOUT","ADOPT","AFOOT","AFOUL","AGLOW","AGONY","ALLOT","ALLOW","ALLOY","ALOFT","ALONG","ALOOF","ALOUD","AMONG","ANNOY","ATOLL","AUDIO","AVOID","AXIOM"]},{"p":"BGBBB","n":88,"pct":3.8,"cumPct":50.5,"best":"MOLDY","inC":true,"h":4.116,"maxH":6.459,"er":6.84,"mb":14,"ba":"MOLDY","baH":4.116,"t3":[{"w":"MOLDY","h":4.116,"er":6.84,"mb":14,"inC":true,"isA":true},{"w":"GODLY","h":4.054,"er":7.8,"mb":18,"inC":true,"isA":true},{"w":"DOOLY","h":4.02,"er":7.61,"mb":18,"inC":false,"isA":false}],"ans":["BOBBY","BONGO","BOOBY","BOOTY","BOOZY","BOUND","COCOA","COLON","COMFY","COMIC","COMMA","CONDO","CONIC","COULD","COUNT","COYLY","DODGY","DOGMA","DOING","DOLLY"]},{"p":"BYYBB","n":81,"pct":3.5,"cumPct":54.0,"best":"ARGON","inC":false,"h":4.229,"maxH":6.34,"er":5.91,"mb":14,"ba":"ADORN","baH":3.952,"t3":[{"w":"ARGON","h":4.229,"er":5.91,"mb":14,"inC":false,"isA":false},{"w":"ARGOT","h":4.051,"er":7.15,"mb":17,"inC":false,"isA":false},{"w":"ARGOL","h":4.018,"er":7.32,"mb":18,"inC":false,"isA":false}],"ans":["ABORT","ACORN","ACTOR","ADORN","AGORA","ARBOR","ARDOR","ARMOR","AROMA","BRAVO","BROAD","BROIL","BROOD","BROOK","BROOM","BROWN","CROAK","CROCK","CRONY","CROOK"]},{"p":"YBBBB","n":68,"pct":2.94,"cumPct":56.9,"best":"LINCH","inC":false,"h":4.696,"maxH":6.088,"er":3.12,"mb":7,"ba":"PINCH","baH":4.64,"t3":[{"w":"LINCH","h":4.696,"er":3.12,"mb":7,"inC":false,"isA":false},{"w":"LAICH","h":4.684,"er":3.32,"mb":7,"inC":false,"isA":false},{"w":"PINCH","h":4.64,"er":3.44,"mb":9,"inC":true,"isA":true}],"ans":["ALPHA","APHID","BATCH","BUNCH","BUTCH","CATCH","CHAFF","CHAIN","CHALK","CHAMP","CHANT","CHICK","CHILD","CHILI","CHILL","CHINA","CHUCK","CHUMP","CHUNK","CINCH"]},{"p":"BBYBG","n":57,"pct":2.46,"cumPct":59.4,"best":"CRATE","inC":true,"h":3.634,"maxH":5.833,"er":5.98,"mb":12,"ba":"CRATE","baH":3.634,"t3":[{"w":"CRATE","h":3.634,"er":5.98,"mb":12,"inC":true,"isA":true},{"w":"TRACE","h":3.634,"er":5.98,"mb":12,"inC":true,"isA":true},{"w":"CRAPE","h":3.624,"er":5.7,"mb":10,"inC":false,"isA":false}],"ans":["AFIRE","ARGUE","AWARE","AZURE","BLARE","BRACE","BRAKE","BRAVE","BRIBE","BRIDE","BRINE","BRUTE","CRANE","CRATE","CRAVE","CRAZE","CREME","CREPE","CRIME","CRUDE"]},{"p":"BBBYY","n":50,"pct":2.16,"cumPct":61.5,"best":"SPELT","inC":true,"h":4.591,"maxH":5.644,"er":2.48,"mb":5,"ba":"SPELT","baH":4.591,"t3":[{"w":"SPELT","h":4.591,"er":2.48,"mb":5,"inC":true,"isA":true},{"w":"SLEET","h":4.519,"er":2.44,"mb":4,"inC":true,"isA":true},{"w":"SLEPT","h":4.479,"er":2.68,"mb":5,"inC":true,"isA":true}],"ans":["ASKEW","ASSET","BESET","BUSED","EASEL","ESSAY","FETUS","ISLET","PESKY","SCENT","SEDAN","SEEDY","SEMEN","SEPIA","SETUP","SEVEN","SINEW","SLEEK","SLEEP","SLEET"]},{"p":"BBBYG","n":47,"pct":2.03,"cumPct":63.5,"best":"STILE","inC":false,"h":3.758,"maxH":5.555,"er":4.15,"mb":7,"ba":"SLATE","baH":3.725,"t3":[{"w":"STILE","h":3.758,"er":4.15,"mb":7,"inC":false,"isA":false},{"w":"SLATE","h":3.725,"er":5.47,"mb":13,"inC":true,"isA":true},{"w":"STALE","h":3.699,"er":5.55,"mb":13,"inC":true,"isA":true}],"ans":["AISLE","ASIDE","BASTE","CASTE","ENSUE","ISSUE","PASTE","SALVE","SAUCE","SAUTE","SCALE","SCENE","SEGUE","SEIZE","SIEGE","SIEVE","SINCE","SINGE","SKATE","SLATE"]},{"p":"BYBYB","n":37,"pct":1.6,"cumPct":65.1,"best":"SPOOT","inC":false,"h":3.776,"maxH":5.21,"er":3.22,"mb":6,"ba":"STOOP","baH":3.763,"t3":[{"w":"SPOOT","h":3.776,"er":3.22,"mb":6,"inC":false,"isA":false},{"w":"STOLN","h":3.773,"er":3.54,"mb":7,"inC":false,"isA":false},{"w":"STOOP","h":3.763,"er":3.27,"mb":6,"inC":true,"isA":true}],"ans":["ASCOT","BISON","DISCO","GUSTO","MASON","SALON","SALVO","SAVOY","SCION","SCOFF","SCOLD","SCOOP","SCOUT","SCOWL","SLOOP","SMOCK","SMOKY","SNOOP","SNOUT","SNOWY"]},{"p":"YBBBY","n":31,"pct":1.34,"cumPct":66.5,"best":"THECA","inC":false,"h":4.285,"maxH":4.954,"er":1.84,"mb":4,"ba":"CHEAT","baH":4.156,"t3":[{"w":"THECA","h":4.285,"er":1.84,"mb":4,"inC":false,"isA":false},{"w":"CHEAT","h":4.156,"er":1.97,"mb":4,"inC":true,"isA":true},{"w":"TEACH","h":3.978,"er":2.48,"mb":6,"inC":true,"isA":true}],"ans":["AHEAD","BEACH","BEECH","BELCH","BENCH","CHEAP","CHEAT","CHECK","CHEEK","CHIEF","DEATH","DEPTH","EIGHT","ETHIC","FETCH","LEACH","LEECH","NEIGH","PEACH","TEACH"]},{"p":"BBBGB","n":28,"pct":1.21,"cumPct":67.7,"best":"SAIST","inC":false,"h":4.236,"maxH":4.807,"er":1.71,"mb":4,"ba":"GLASS","baH":3.869,"t3":[{"w":"SAIST","h":4.236,"er":1.71,"mb":4,"inC":false,"isA":false},{"w":"SAYST","h":3.896,"er":2.14,"mb":4,"inC":false,"isA":false},{"w":"GLASS","h":3.869,"er":2.21,"mb":4,"inC":true,"isA":true}],"ans":["ABYSS","AMASS","AMISS","ANGST","BLAST","BLISS","CLASP","CLASS","DAISY","FLASK","FUSSY","GASSY","GIPSY","GLASS","GYPSY","MIDST","MISSY","PALSY","PANSY","PATSY"]},{"p":"BBGBB","n":27,"pct":1.17,"cumPct":68.9,"best":"CARRY","inC":true,"h":3.81,"maxH":4.755,"er":2.19,"mb":4,"ba":"CARRY","baH":3.81,"t3":[{"w":"CARRY","h":3.81,"er":2.19,"mb":4,"inC":true,"isA":true},{"w":"CARTA","h":3.648,"er":2.56,"mb":5,"inC":false,"isA":false},{"w":"CARDY","h":3.634,"er":2.56,"mb":4,"inC":false,"isA":false}],"ans":["ACRID","ARRAY","BURLY","BURNT","CARAT","CARRY","CIRCA","CURLY","CURRY","CURVY","DIRTY","FURRY","GIRLY","KARMA","LARVA","LURID","LYRIC","MARRY","MURAL","MURKY"]},{"p":"BYBBY","n":27,"pct":1.17,"cumPct":70.0,"best":"DEMON","inC":true,"h":4.106,"maxH":4.755,"er":1.74,"mb":3,"ba":"DEMON","baH":4.106,"t3":[{"w":"DEMON","h":4.106,"er":1.74,"mb":3,"inC":true,"isA":true},{"w":"LEMON","h":3.976,"er":1.96,"mb":3,"inC":true,"isA":true},{"w":"MELON","h":3.902,"er":2.04,"mb":3,"inC":true,"isA":true}],"ans":["BELOW","CAMEO","CELLO","DECOY","DEMON","DEPOT","DETOX","EBONY","ELBOW","ENDOW","ENJOY","ENVOY","EPOXY","EXTOL","FELON","GECKO","LEMON","MELON","OAKEN","OCEAN"]},{"p":"BYBBG","n":26,"pct":1.12,"cumPct":71.1,"best":"ALONE","inC":true,"h":3.562,"maxH":4.7,"er":2.77,"mb":5,"ba":"ALONE","baH":3.562,"t3":[{"w":"ALONE","h":3.562,"er":2.77,"mb":5,"inC":true,"isA":true},{"w":"ANOLE","h":3.456,"er":2.92,"mb":5,"inC":false,"isA":false},{"w":"ANODE","h":3.364,"er":3.62,"mb":8,"inC":true,"isA":true}],"ans":["ABODE","ABOVE","ADOBE","ALONE","ANODE","ATONE","AWOKE","BIOME","BLOKE","CANOE","CLONE","CLOVE","DIODE","ELOPE","EVOKE","GLOBE","GLOVE","GNOME","OLIVE","OPINE"]},{"p":"BGBBY","n":23,"pct":0.99,"cumPct":72.1,"best":"MOTEN","inC":false,"h":3.24,"maxH":4.524,"er":3.09,"mb":6,"ba":"MOTEL","baH":2.958,"t3":[{"w":"MOTEN","h":3.24,"er":3.09,"mb":6,"inC":false,"isA":false},{"w":"MONTE","h":3.084,"er":3.43,"mb":6,"inC":false,"isA":false},{"w":"DOVEN","h":3.028,"er":3.52,"mb":7,"inC":false,"isA":false}],"ans":["BONEY","BOWEL","COMET","COVEN","COVET","COVEY","DOPEY","DOWEL","DOZEN","GOLEM","GOOEY","MODEL","MODEM","MONEY","MOTEL","NOVEL","TOKEN","TOTEM","TOWEL","VOWEL"]},{"p":"YBBYB","n":22,"pct":0.95,"cumPct":73.1,"best":"SHALT","inC":true,"h":3.459,"maxH":4.459,"er":2.36,"mb":4,"ba":"SHALT","baH":3.459,"t3":[{"w":"SHALT","h":3.459,"er":2.36,"mb":4,"inC":true,"isA":true},{"w":"SHAKT","h":3.425,"er":2.27,"mb":4,"inC":false,"isA":false},{"w":"SAITH","h":3.357,"er":2.82,"mb":6,"inC":false,"isA":false}],"ans":["BUSHY","FISHY","MUSHY","PUSHY","SHACK","SHADY","SHAFT","SHAKY","SHALL","SHALT","SHANK","SHAWL","SHIFT","SHINY","SHUCK","SHUNT","SHYLY","SIGHT","SIXTH","SMITH"]},{"p":"BBYYY","n":21,"pct":0.91,"cumPct":74.0,"best":"SNEER","inC":true,"h":3.618,"maxH":4.392,"er":1.95,"mb":3,"ba":"SNEER","baH":3.618,"t3":[{"w":"SNEER","h":3.618,"er":1.95,"mb":3,"inC":true,"isA":true},{"w":"SPEER","h":3.558,"er":1.95,"mb":3,"inC":false,"isA":false},{"w":"SEWER","h":3.535,"er":2.05,"mb":4,"inC":true,"isA":true}],"ans":["ESTER","MISER","REBUS","RESET","RESIN","RISEN","RISER","SAFER","SANER","SEVER","SEWER","SKIER","SMEAR","SNEER","SPEAR","SPERM","STEER","STERN","SUPER","SWEAR"]},{"p":"BBYYB","n":21,"pct":0.91,"cumPct":74.9,"best":"SPART","inC":false,"h":3.821,"maxH":4.392,"er":1.76,"mb":4,"ba":"STARK","baH":3.785,"t3":[{"w":"SPART","h":3.821,"er":1.76,"mb":4,"inC":false,"isA":false},{"w":"STARK","h":3.785,"er":1.86,"mb":4,"inC":true,"isA":true},{"w":"SLART","h":3.726,"er":1.86,"mb":4,"inC":false,"isA":false}],"ans":["RASPY","RISKY","RUSTY","SATYR","SCARF","SCARY","SKIRT","SLURP","SMART","SMIRK","SNARL","SPARK","SPURN","SPURT","STAIR","STARK","START","SUGAR","SWARM","SWIRL"]},{"p":"YGBBB","n":20,"pct":0.86,"cumPct":75.8,"best":"COUTH","inC":false,"h":3.322,"maxH":4.322,"er":2.2,"mb":4,"ba":"TOUCH","baH":3.309,"t3":[{"w":"COUTH","h":3.322,"er":2.2,"mb":4,"inC":false,"isA":false},{"w":"TOUCH","h":3.309,"er":2.2,"mb":3,"inC":true,"isA":true},{"w":"COUGH","h":3.009,"er":2.7,"mb":4,"inC":true,"isA":true}],"ans":["BOOTH","BOTCH","BOUGH","COACH","CONCH","COUCH","COUGH","DOUGH","LOATH","MOCHA","MONTH","MOUTH","NOTCH","POOCH","POUCH","TOOTH","TOUCH","TOUGH","VOUCH","YOUTH"]},{"p":"BBGBY","n":19,"pct":0.82,"cumPct":76.6,"best":"BERRY","inC":true,"h":3.221,"maxH":4.248,"er":2.37,"mb":4,"ba":"BERRY","baH":3.221,"t3":[{"w":"BERRY","h":3.221,"er":2.37,"mb":4,"inC":true,"isA":true},{"w":"MERRY","h":3.221,"er":2.37,"mb":4,"inC":true,"isA":true},{"w":"PERRY","h":3.221,"er":2.37,"mb":4,"inC":false,"isA":false}],"ans":["BERET","BERRY","DERBY","EARLY","EGRET","FERAL","FERRY","JERKY","MERCY","MERIT","MERRY","NERDY","PARER","PERIL","PERKY","PURER","RARER","RERUN","TERRA"]},{"p":"BGYBB","n":19,"pct":0.82,"cumPct":77.4,"best":"ROTAN","inC":false,"h":3.537,"maxH":4.248,"er":1.84,"mb":3,"ba":"DONOR","baH":3.116,"t3":[{"w":"ROTAN","h":3.537,"er":1.84,"mb":3,"inC":false,"isA":false},{"w":"BOORD","h":3.471,"er":2.05,"mb":4,"inC":false,"isA":false},{"w":"ROMAN","h":3.301,"er":2.37,"mb":4,"inC":false,"isA":false}],"ans":["BOARD","COBRA","COLOR","COURT","DONOR","DOWRY","GOURD","MOLAR","MOTOR","MOURN","POLAR","ROBIN","ROBOT","ROCKY","ROOMY","ROTOR","ROUND","ROWDY","ROYAL"]},{"p":"BGYBY","n":19,"pct":0.82,"cumPct":78.2,"best":"ROWEL","inC":false,"h":2.313,"maxH":4.248,"er":4.89,"mb":8,"ba":"ROWER","baH":2.03,"t3":[{"w":"ROWEL","h":2.313,"er":4.89,"mb":8,"inC":false,"isA":false},{"w":"ROWME","h":2.313,"er":4.89,"mb":8,"inC":false,"isA":false},{"w":"VOWER","h":2.194,"er":4.79,"mb":6,"inC":false,"isA":false}],"ans":["BOXER","COVER","COWER","FOYER","GONER","JOKER","LOVER","LOWER","MOVER","MOWER","POKER","POWER","RODEO","ROGER","ROVER","ROWER","TOWER","VOTER","WOOER"]},{"p":"BBBGG","n":17,"pct":0.73,"cumPct":79.0,"best":"PAUSE","inC":true,"h":2.911,"maxH":4.088,"er":2.65,"mb":4,"ba":"PAUSE","baH":2.911,"t3":[{"w":"PAUSE","h":2.911,"er":2.65,"mb":4,"inC":true,"isA":true},{"w":"CAUSE","h":2.822,"er":2.65,"mb":4,"inC":true,"isA":true},{"w":"CAESE","h":2.822,"er":2.65,"mb":4,"inC":false,"isA":false}],"ans":["ABASE","ABUSE","AMUSE","CAUSE","CEASE","DENSE","FALSE","GEESE","GUISE","LAPSE","LEASE","MASSE","PAUSE","PULSE","SENSE","TEASE","TENSE"]},{"p":"YBBGB","n":17,"pct":0.73,"cumPct":79.7,"best":"SLASH","inC":true,"h":3.013,"maxH":4.088,"er":2.29,"mb":3,"ba":"SLASH","baH":3.013,"t3":[{"w":"SLASH","h":3.013,"er":2.29,"mb":3,"inC":true,"isA":true},{"w":"SLUSH","h":2.984,"er":2.41,"mb":4,"inC":true,"isA":true},{"w":"SWASH","h":2.94,"er":2.53,"mb":4,"inC":true,"isA":true}],"ans":["AWASH","BLUSH","CHASM","CLASH","FLASH","FLUSH","GNASH","PLUSH","QUASH","SHUSH","SLASH","SLUSH","SMASH","STASH","SWASH","SWISH","WHISK"]},{"p":"BYYBG","n":16,"pct":0.69,"cumPct":80.4,"best":"PROVE","inC":true,"h":2.483,"maxH":4.0,"er":3.5,"mb":6,"ba":"PROVE","baH":2.483,"t3":[{"w":"PROVE","h":2.483,"er":3.5,"mb":6,"inC":true,"isA":true},{"w":"TROPE","h":2.475,"er":4.0,"mb":7,"inC":true,"isA":true},{"w":"PRONE","h":2.397,"er":4.0,"mb":7,"inC":true,"isA":true}],"ans":["ADORE","BROKE","CRONE","DRONE","DROVE","ERODE","FROZE","GROPE","GROVE","OMBRE","PROBE","PRONE","PROVE","TROPE","TROVE","WROTE"]},{"p":"YBBBG","n":16,"pct":0.69,"cumPct":81.1,"best":"CHILE","inC":false,"h":3.5,"maxH":4.0,"er":1.5,"mb":2,"ba":"LITHE","baH":3.406,"t3":[{"w":"CHILE","h":3.5,"er":1.5,"mb":2,"inC":false,"isA":false},{"w":"TACHE","h":3.5,"er":1.5,"mb":2,"inC":false,"isA":false},{"w":"THALE","h":3.453,"er":1.62,"mb":3,"inC":false,"isA":false}],"ans":["BATHE","CACHE","CHAFE","CHIDE","CHIME","CHUTE","LATHE","LITHE","NICHE","THEME","THYME","TITHE","WHALE","WHILE","WHINE","WHITE"]},{"p":"YBYBB","n":16,"pct":0.69,"cumPct":81.8,"best":"CHART","inC":true,"h":3.625,"maxH":4.0,"er":1.38,"mb":2,"ba":"CHART","baH":3.625,"t3":[{"w":"CHART","h":3.625,"er":1.38,"mb":2,"inC":true,"isA":true},{"w":"CRITH","h":3.453,"er":1.62,"mb":3,"inC":false,"isA":false},{"w":"RATCH","h":3.453,"er":1.62,"mb":3,"inC":false,"isA":false}],"ans":["CHAIR","CHARD","CHARM","CHART","CHIRP","CHURN","GRAPH","RAJAH","RALPH","RANCH","RIGHT","THIRD","TRUTH","WHARF","WHIRL","WRATH"]},{"p":"BBGBG","n":14,"pct":0.6,"cumPct":82.4,"best":"VERGE","inC":true,"h":3.093,"maxH":3.807,"er":2.0,"mb":4,"ba":"VERGE","baH":3.093,"t3":[{"w":"VERGE","h":3.093,"er":2.0,"mb":4,"inC":true,"isA":true},{"w":"AGREE","h":2.896,"er":2.0,"mb":3,"inC":true,"isA":true},{"w":"PERVE","h":2.807,"er":2.29,"mb":4,"inC":false,"isA":false}],"ans":["AGREE","BARGE","CARVE","CURVE","DIRGE","EERIE","FARCE","LARGE","MERGE","NERVE","PUREE","PURGE","VERGE","VERVE"]},{"p":"BGGBB","n":14,"pct":0.6,"cumPct":83.0,"best":"MORAL","inC":true,"h":2.692,"maxH":3.807,"er":2.71,"mb":5,"ba":"MORAL","baH":2.692,"t3":[{"w":"MORAL","h":2.692,"er":2.71,"mb":5,"inC":true,"isA":true},{"w":"FORAM","h":2.692,"er":2.71,"mb":5,"inC":false,"isA":false},{"w":"LORAN","h":2.692,"er":2.71,"mb":5,"inC":false,"isA":false}],"ans":["AORTA","BORAX","CORAL","CORNY","FORAY","FORGO","FORTY","FORUM","LORRY","MORAL","MORON","WORDY","WORLD","WORRY"]},{"p":"BBYGB","n":14,"pct":0.6,"cumPct":83.6,"best":"TRASS","inC":false,"h":2.611,"maxH":3.807,"er":2.57,"mb":4,"ba":"TRUSS","baH":2.496,"t3":[{"w":"TRASS","h":2.611,"er":2.57,"mb":4,"inC":false,"isA":false},{"w":"BRAST","h":2.557,"er":2.71,"mb":4,"inC":false,"isA":false},{"w":"TRIST","h":2.522,"er":2.86,"mb":4,"inC":false,"isA":false}],"ans":["ARTSY","BRASS","BRISK","CRASS","CRISP","CRUST","FRISK","GRASP","GRASS","PRISM","TRUSS","TRUST","TRYST","WRIST"]},{"p":"BYYBY","n":14,"pct":0.6,"cumPct":84.2,"best":"RETRO","inC":true,"h":3.093,"maxH":3.807,"er":2.0,"mb":4,"ba":"RETRO","baH":3.093,"t3":[{"w":"RETRO","h":3.093,"er":2.0,"mb":4,"inC":true,"isA":true},{"w":"DOTER","h":3.039,"er":1.86,"mb":3,"inC":false,"isA":false},{"w":"ORDER","h":2.95,"er":2.14,"mb":4,"inC":true,"isA":true}],"ans":["CREDO","DECOR","METRO","ODDER","OFFER","OLDER","OPERA","ORDER","OTTER","OUTER","OVERT","OWNER","RETRO","TENOR"]},{"p":"GBBBB","n":14,"pct":0.6,"cumPct":84.8,"best":"HAUNT","inC":true,"h":3.379,"maxH":3.807,"er":1.43,"mb":2,"ba":"HAUNT","baH":3.379,"t3":[{"w":"HAUNT","h":3.379,"er":1.43,"mb":2,"inC":true,"isA":true},{"w":"HIANT","h":3.379,"er":1.43,"mb":2,"inC":false,"isA":false},{"w":"HAINT","h":3.325,"er":1.57,"mb":3,"inC":false,"isA":false}],"ans":["HABIT","HANDY","HAPPY","HATCH","HAUNT","HILLY","HIPPY","HITCH","HUMAN","HUMID","HUMPH","HUNCH","HUNKY","HUTCH"]},{"p":"BBGYB","n":14,"pct":0.6,"cumPct":85.4,"best":"STRAP","inC":true,"h":3.325,"maxH":3.807,"er":1.57,"mb":3,"ba":"STRAP","baH":3.325,"t3":[{"w":"STRAP","h":3.325,"er":1.57,"mb":3,"inC":true,"isA":true},{"w":"SPRAT","h":3.325,"er":1.57,"mb":3,"inC":false,"isA":false},{"w":"SCRAP","h":3.236,"er":1.57,"mb":2,"inC":true,"isA":true}],"ans":["SCRAM","SCRAP","SCRUB","SCRUM","SPRAY","SPRIG","STRAP","STRAW","STRAY","STRIP","STRUT","SURLY","SYRUP","VIRUS"]},{"p":"BYYYB","n":12,"pct":0.52,"cumPct":85.9,"best":"SNORT","inC":true,"h":3.022,"maxH":3.585,"er":1.67,"mb":3,"ba":"SNORT","baH":3.022,"t3":[{"w":"SNORT","h":3.022,"er":1.67,"mb":3,"inC":true,"isA":true},{"w":"SWORN","h":2.918,"er":2.0,"mb":4,"inC":true,"isA":true},{"w":"STORK","h":2.689,"er":2.0,"mb":3,"inC":true,"isA":true}],"ans":["ARSON","SAVOR","SCORN","SCOUR","SNORT","SPORT","STORK","STORM","STORY","SWORD","SWORN","VISOR"]},{"p":"BGBGB","n":12,"pct":0.52,"cumPct":86.4,"best":"BOAST","inC":true,"h":2.355,"maxH":3.585,"er":2.67,"mb":4,"ba":"BOAST","baH":2.355,"t3":[{"w":"BOAST","h":2.355,"er":2.67,"mb":4,"inC":true,"isA":true},{"w":"JOIST","h":2.355,"er":2.67,"mb":4,"inC":true,"isA":true},{"w":"MOIST","h":2.284,"er":3.0,"mb":5,"inC":true,"isA":true}],"ans":["BOAST","BOOST","BOSSY","COAST","FOIST","JOIST","JOUST","LOUSY","MOIST","MOSSY","NOISY","TOAST"]},{"p":"BGBYB","n":11,"pct":0.48,"cumPct":86.9,"best":"POONS","inC":false,"h":3.096,"maxH":3.459,"er":1.36,"mb":2,"ba":"SONIC","baH":2.845,"t3":[{"w":"POONS","h":3.096,"er":1.36,"mb":2,"inC":false,"isA":false},{"w":"LOONS","h":3.027,"er":1.55,"mb":3,"inC":false,"isA":false},{"w":"NOOPS","h":2.914,"er":1.55,"mb":2,"inC":false,"isA":false}],"ans":["BONUS","BOSOM","FOCUS","LOCUS","POSIT","SOAPY","SOGGY","SOLID","SONIC","SOOTY","SOUND"]},{"p":"BYGBB","n":10,"pct":0.43,"cumPct":87.3,"best":"CARON","inC":false,"h":3.122,"maxH":3.322,"er":1.2,"mb":2,"ba":"BARON","baH":2.922,"t3":[{"w":"CARON","h":3.122,"er":1.2,"mb":2,"inC":false,"isA":false},{"w":"NARCO","h":3.122,"er":1.2,"mb":2,"inC":false,"isA":false},{"w":"BARON","h":2.922,"er":1.4,"mb":2,"inC":true,"isA":true}],"ans":["APRON","ARROW","BARON","CARGO","CAROL","CURIO","FUROR","JUROR","TAROT","TURBO"]},{"p":"BGBBG","n":10,"pct":0.43,"cumPct":87.8,"best":"BOGUE","inC":false,"h":2.922,"maxH":3.322,"er":1.4,"mb":2,"ba":"VOGUE","baH":2.722,"t3":[{"w":"BOGUE","h":2.922,"er":1.4,"mb":2,"inC":false,"isA":false},{"w":"BOUGE","h":2.922,"er":1.4,"mb":2,"inC":false,"isA":false},{"w":"LOUIE","h":2.922,"er":1.4,"mb":2,"inC":false,"isA":false}],"ans":["BOOZE","BOULE","COUPE","DODGE","GOUGE","LODGE","MOVIE","NOBLE","VOGUE","VOICE"]},{"p":"YYBBB","n":10,"pct":0.43,"cumPct":88.2,"best":"CLOTH","inC":true,"h":3.122,"maxH":3.322,"er":1.2,"mb":2,"ba":"CLOTH","baH":3.122,"t3":[{"w":"CLOTH","h":3.122,"er":1.2,"mb":2,"inC":true,"isA":true},{"w":"POOCH","h":3.122,"er":1.2,"mb":2,"inC":false,"isA":true},{"w":"TOUCH","h":3.122,"er":1.2,"mb":2,"inC":false,"isA":true}],"ans":["CHOCK","CLOTH","GHOUL","MACHO","OUGHT","PHONY","PHOTO","QUOTH","THONG","WHOOP"]},{"p":"BGBGG","n":10,"pct":0.43,"cumPct":88.6,"best":"POISE","inC":true,"h":1.771,"maxH":3.322,"er":4.0,"mb":6,"ba":"POISE","baH":1.771,"t3":[{"w":"POISE","h":1.771,"er":4.0,"mb":6,"inC":true,"isA":true},{"w":"LOOSE","h":1.685,"er":3.6,"mb":5,"inC":true,"isA":true},{"w":"MOOSE","h":1.685,"er":3.6,"mb":5,"inC":true,"isA":true}],"ans":["COPSE","GOOSE","LOOSE","LOUSE","MOOSE","MOUSE","NOISE","NOOSE","POISE","POSSE"]},{"p":"BYBYG","n":10,"pct":0.43,"cumPct":89.1,"best":"STOKE","inC":true,"h":2.171,"maxH":3.322,"er":2.4,"mb":3,"ba":"STOKE","baH":2.171,"t3":[{"w":"STOKE","h":2.171,"er":2.4,"mb":3,"inC":true,"isA":true},{"w":"STOPE","h":2.122,"er":2.6,"mb":4,"inC":false,"isA":false},{"w":"STOLE","h":2.046,"er":2.8,"mb":4,"inC":true,"isA":true}],"ans":["SCONE","SCOPE","SLOPE","SMOKE","SMOTE","SPOKE","STOKE","STOLE","STONE","STOVE"]},{"p":"BBBGY","n":9,"pct":0.39,"cumPct":89.5,"best":"BLESS","inC":true,"h":2.419,"maxH":3.17,"er":1.89,"mb":3,"ba":"BLESS","baH":2.419,"t3":[{"w":"BLESS","h":2.419,"er":1.89,"mb":3,"inC":true,"isA":true},{"w":"BLEST","h":2.419,"er":1.89,"mb":3,"inC":false,"isA":false},{"w":"EGEST","h":2.281,"er":2.33,"mb":4,"inC":false,"isA":false}],"ans":["BEAST","BLESS","EXIST","FEAST","GUESS","GUEST","LEAST","QUEST","YEAST"]},{"p":"YYBYB","n":9,"pct":0.39,"cumPct":89.8,"best":"CHAOS","inC":true,"h":2.419,"maxH":3.17,"er":1.89,"mb":3,"ba":"CHAOS","baH":2.419,"t3":[{"w":"CHAOS","h":2.419,"er":1.89,"mb":3,"inC":true,"isA":true},{"w":"SHOOK","h":2.281,"er":2.33,"mb":4,"inC":true,"isA":true},{"w":"SHOOT","h":2.281,"er":2.33,"mb":4,"inC":true,"isA":true}],"ans":["CHAOS","SHOAL","SHOCK","SHOOK","SHOOT","SHOUT","SHOWN","SHOWY","SLOTH"]},{"p":"GBBBY","n":9,"pct":0.39,"cumPct":90.2,"best":"HEAVY","inC":true,"h":3.17,"maxH":3.17,"er":1.0,"mb":1,"ba":"HEAVY","baH":3.17,"t3":[{"w":"HEAVY","h":3.17,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HEADY","h":2.948,"er":1.22,"mb":2,"inC":true,"isA":true},{"w":"HAVEN","h":2.725,"er":1.44,"mb":2,"inC":true,"isA":true}],"ans":["HAVEN","HAZEL","HEADY","HEATH","HEAVY","HEFTY","HELIX","HYENA","HYMEN"]},{"p":"YBBYY","n":8,"pct":0.35,"cumPct":90.6,"best":"SHEEL","inC":false,"h":2.406,"maxH":3.0,"er":1.75,"mb":3,"ba":"SHEEN","baH":2.156,"t3":[{"w":"SHEEL","h":2.406,"er":1.75,"mb":3,"inC":false,"isA":false},{"w":"SHIEL","h":2.406,"er":1.75,"mb":3,"inC":false,"isA":false},{"w":"SHEEN","h":2.156,"er":2.0,"mb":3,"inC":true,"isA":true}],"ans":["ASHEN","SHEEN","SHEEP","SHEET","SHEIK","SHELF","SHELL","SHIED"]},{"p":"YBGBB","n":8,"pct":0.35,"cumPct":90.9,"best":"BIRCH","inC":true,"h":2.5,"maxH":3.0,"er":1.5,"mb":2,"ba":"BIRCH","baH":2.5,"t3":[{"w":"BIRCH","h":2.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"MIRTH","h":2.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"THRUM","h":2.5,"er":1.5,"mb":2,"inC":true,"isA":true}],"ans":["BIRCH","BIRTH","GIRTH","LURCH","MARCH","MIRTH","MYRRH","THRUM"]},{"p":"YYYBB","n":7,"pct":0.3,"cumPct":91.2,"best":"BROTH","inC":true,"h":2.522,"maxH":2.807,"er":1.29,"mb":2,"ba":"BROTH","baH":2.522,"t3":[{"w":"BROTH","h":2.522,"er":1.29,"mb":2,"inC":true,"isA":true},{"w":"CHOIR","h":2.522,"er":1.29,"mb":2,"inC":true,"isA":true},{"w":"CHORD","h":2.522,"er":1.29,"mb":2,"inC":true,"isA":true}],"ans":["ABHOR","BROTH","CHOIR","CHORD","FROTH","RHINO","THORN"]},{"p":"YBBYG","n":7,"pct":0.3,"cumPct":91.5,"best":"SHADE","inC":true,"h":1.149,"maxH":2.807,"er":3.86,"mb":5,"ba":"SHADE","baH":1.149,"t3":[{"w":"SHADE","h":1.149,"er":3.86,"mb":5,"inC":true,"isA":true},{"w":"SHAKE","h":1.149,"er":3.86,"mb":5,"inC":true,"isA":true},{"w":"SHALE","h":1.149,"er":3.86,"mb":5,"inC":true,"isA":true}],"ans":["SHADE","SHAKE","SHALE","SHAME","SHAPE","SHAVE","SHINE"]},{"p":"YBYBY","n":6,"pct":0.26,"cumPct":91.8,"best":"ETHER","inC":true,"h":2.585,"maxH":2.585,"er":1.0,"mb":1,"ba":"ETHER","baH":2.585,"t3":[{"w":"ETHER","h":2.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"EARTH","h":2.585,"er":1.0,"mb":1,"inC":false,"isA":true},{"w":"OTHER","h":2.585,"er":1.0,"mb":1,"inC":false,"isA":true}],"ans":["CHEER","ETHER","REACH","REHAB","RETCH","THEIR"]},{"p":"BBGGG","n":6,"pct":0.26,"cumPct":92.1,"best":"PURSE","inC":true,"h":1.918,"maxH":2.585,"er":1.67,"mb":2,"ba":"PURSE","baH":1.918,"t3":[{"w":"PURSE","h":1.918,"er":1.67,"mb":2,"inC":true,"isA":true},{"w":"PERSE","h":1.585,"er":2.0,"mb":2,"inC":false,"isA":false},{"w":"CURSE","h":1.459,"er":2.33,"mb":3,"inC":true,"isA":true}],"ans":["CURSE","NURSE","PARSE","PURSE","TERSE","VERSE"]},{"p":"YGGBB","n":6,"pct":0.26,"cumPct":92.3,"best":"FORTH","inC":true,"h":1.918,"maxH":2.585,"er":1.67,"mb":2,"ba":"FORTH","baH":1.918,"t3":[{"w":"FORTH","h":1.918,"er":1.67,"mb":2,"inC":true,"isA":true},{"w":"NORTH","h":1.918,"er":1.67,"mb":2,"inC":true,"isA":true},{"w":"WORTH","h":1.918,"er":1.67,"mb":2,"inC":true,"isA":true}],"ans":["FORTH","MORPH","NORTH","PORCH","TORCH","WORTH"]},{"p":"GBBBG","n":6,"pct":0.26,"cumPct":92.6,"best":"HEAVE","inC":true,"h":2.252,"maxH":2.585,"er":1.33,"mb":2,"ba":"HEAVE","baH":2.252,"t3":[{"w":"HEAVE","h":2.252,"er":1.33,"mb":2,"inC":true,"isA":true},{"w":"HANCE","h":2.252,"er":1.33,"mb":2,"inC":false,"isA":false},{"w":"HENGE","h":2.252,"er":1.33,"mb":2,"inC":false,"isA":false}],"ans":["HALVE","HAUTE","HEAVE","HEDGE","HENCE","HINGE"]},{"p":"BBYGG","n":5,"pct":0.22,"cumPct":92.8,"best":"ARISE","inC":true,"h":2.322,"maxH":2.322,"er":1.0,"mb":1,"ba":"ARISE","baH":2.322,"t3":[{"w":"ARISE","h":2.322,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"ERASE","h":2.322,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"RAISE","h":2.322,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ARISE","ERASE","RAISE","REUSE","RINSE"]},{"p":"BGGBG","n":5,"pct":0.22,"cumPct":93.0,"best":"FORGE","inC":true,"h":1.922,"maxH":2.322,"er":1.4,"mb":2,"ba":"FORGE","baH":1.922,"t3":[{"w":"FORGE","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"FORCE","h":1.522,"er":1.8,"mb":2,"inC":true,"isA":true},{"w":"FORTE","h":1.522,"er":1.8,"mb":2,"inC":true,"isA":true}],"ans":["BORNE","FORCE","FORGE","FORTE","GORGE"]},{"p":"YBYGB","n":5,"pct":0.22,"cumPct":93.2,"best":"BRASH","inC":true,"h":1.922,"maxH":2.322,"er":1.4,"mb":2,"ba":"BRASH","baH":1.922,"t3":[{"w":"BRASH","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"BRUSH","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"CRASH","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true}],"ans":["BRASH","BRUSH","CRASH","CRUSH","TRASH"]},{"p":"YBBGY","n":5,"pct":0.22,"cumPct":93.4,"best":"CHESS","inC":true,"h":1.922,"maxH":2.322,"er":1.4,"mb":2,"ba":"CHESS","baH":1.922,"t3":[{"w":"CHESS","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"CHEST","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"LEASH","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true}],"ans":["CHESS","CHEST","FLESH","LEASH","WELSH"]},{"p":"BBYGY","n":5,"pct":0.22,"cumPct":93.7,"best":"CRESS","inC":true,"h":1.922,"maxH":2.322,"er":1.4,"mb":2,"ba":"CRESS","baH":1.922,"t3":[{"w":"CRESS","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"CREST","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"DRESS","h":1.522,"er":1.8,"mb":2,"inC":true,"isA":true}],"ans":["CRESS","CREST","DRESS","PRESS","WREST"]},{"p":"GGBBB","n":5,"pct":0.22,"cumPct":93.9,"best":"HOLDS","inC":false,"h":2.322,"maxH":2.322,"er":1.0,"mb":1,"ba":"HOLLY","baH":1.922,"t3":[{"w":"HOLDS","h":2.322,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"HOLED","h":2.322,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"HOLLY","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true}],"ans":["HOBBY","HOLLY","HOTLY","HOUND","HOWDY"]},{"p":"BBYYG","n":5,"pct":0.22,"cumPct":94.1,"best":"SCARE","inC":true,"h":1.371,"maxH":2.322,"er":2.2,"mb":3,"ba":"SCARE","baH":1.371,"t3":[{"w":"SCARE","h":1.371,"er":2.2,"mb":3,"inC":true,"isA":true},{"w":"SNARE","h":1.371,"er":2.2,"mb":3,"inC":true,"isA":true},{"w":"SPARE","h":1.371,"er":2.2,"mb":3,"inC":true,"isA":true}],"ans":["SCARE","SNARE","SPARE","SPIRE","STARE"]},{"p":"BYYYG","n":5,"pct":0.22,"cumPct":94.3,"best":"SCORE","inC":true,"h":0.722,"maxH":2.322,"er":3.4,"mb":4,"ba":"SCORE","baH":0.722,"t3":[{"w":"SCORE","h":0.722,"er":3.4,"mb":4,"inC":true,"isA":true},{"w":"SNORE","h":0.722,"er":3.4,"mb":4,"inC":true,"isA":true},{"w":"SPORE","h":0.722,"er":3.4,"mb":4,"inC":true,"isA":true}],"ans":["SCORE","SNORE","SPORE","STORE","SWORE"]},{"p":"BBGYY","n":5,"pct":0.22,"cumPct":94.5,"best":"CIRES","inC":false,"h":2.322,"maxH":2.322,"er":1.0,"mb":1,"ba":"SERIF","baH":1.922,"t3":[{"w":"CIRES","h":2.322,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"CURES","h":2.322,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"SERIC","h":2.322,"er":1.0,"mb":1,"inC":false,"isA":false}],"ans":["SCREW","SERIF","SERUM","SIREN","SURER"]},{"p":"YBYYB","n":5,"pct":0.22,"cumPct":94.7,"best":"SHARK","inC":true,"h":1.922,"maxH":2.322,"er":1.4,"mb":2,"ba":"SHARK","baH":1.922,"t3":[{"w":"SHARK","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"SHIRK","h":1.922,"er":1.4,"mb":2,"inC":true,"isA":true},{"w":"HARKS","h":1.922,"er":1.4,"mb":2,"inC":false,"isA":false}],"ans":["SHARD","SHARK","SHARP","SHIRK","SHIRT"]},{"p":"YBGBY","n":4,"pct":0.17,"cumPct":94.9,"best":"BERTH","inC":true,"h":2.0,"maxH":2.0,"er":1.0,"mb":1,"ba":"BERTH","baH":2.0,"t3":[{"w":"BERTH","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"EARTH","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PERCH","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["BERTH","EARTH","PERCH","THREW"]},{"p":"BYYGB","n":4,"pct":0.17,"cumPct":95.1,"best":"CROSS","inC":true,"h":1.5,"maxH":2.0,"er":1.5,"mb":2,"ba":"CROSS","baH":1.5,"t3":[{"w":"CROSS","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"DROSS","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"GROSS","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true}],"ans":["CROSS","DROSS","FROST","GROSS"]},{"p":"BYBGB","n":4,"pct":0.17,"cumPct":95.2,"best":"FLOSS","inC":true,"h":2.0,"maxH":2.0,"er":1.0,"mb":1,"ba":"FLOSS","baH":2.0,"t3":[{"w":"FLOSS","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"GLOSS","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"GROSS","h":2.0,"er":1.0,"mb":1,"inC":false,"isA":true}],"ans":["FLOSS","GLOSS","KIOSK","LASSO"]},{"p":"GBGBB","n":4,"pct":0.17,"cumPct":95.4,"best":"HARDY","inC":true,"h":1.5,"maxH":2.0,"er":1.5,"mb":2,"ba":"HARDY","baH":1.5,"t3":[{"w":"HARDY","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"HARPY","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"HARRY","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true}],"ans":["HARDY","HARPY","HARRY","HURRY"]},{"p":"GBYBY","n":4,"pct":0.17,"cumPct":95.6,"best":"HATER","inC":true,"h":2.0,"maxH":2.0,"er":1.0,"mb":1,"ba":"HATER","baH":2.0,"t3":[{"w":"HATER","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HEARD","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HEART","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HATER","HEARD","HEART","HYPER"]},{"p":"BGYYY","n":4,"pct":0.17,"cumPct":95.8,"best":"LOSER","inC":true,"h":1.5,"maxH":2.0,"er":1.5,"mb":2,"ba":"LOSER","baH":1.5,"t3":[{"w":"LOSER","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"POSER","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true},{"w":"SOBER","h":1.5,"er":1.5,"mb":2,"inC":true,"isA":true}],"ans":["LOSER","POSER","SOBER","SOWER"]},{"p":"BBGYG","n":4,"pct":0.17,"cumPct":95.9,"best":"SCREE","inC":true,"h":2.0,"maxH":2.0,"er":1.0,"mb":1,"ba":"SCREE","baH":2.0,"t3":[{"w":"SCREE","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SPREE","h":2.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PERSE","h":2.0,"er":1.0,"mb":1,"inC":false,"isA":false}],"ans":["SCREE","SERVE","SPREE","SURGE"]},{"p":"YBBGG","n":3,"pct":0.13,"cumPct":96.1,"best":"CHASE","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"CHASE","baH":1.585,"t3":[{"w":"CHASE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PHASE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PHESE","h":1.585,"er":1.0,"mb":1,"inC":false,"isA":false}],"ans":["CHASE","PHASE","THESE"]},{"p":"YYBBG","n":3,"pct":0.13,"cumPct":96.2,"best":"LOCHE","inC":false,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"CHOKE","baH":0.918,"t3":[{"w":"LOCHE","h":1.585,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"OWCHE","h":1.585,"er":1.0,"mb":1,"inC":false,"isA":false},{"w":"CHOKE","h":0.918,"er":1.67,"mb":2,"inC":true,"isA":true}],"ans":["CHOKE","PHONE","WHOLE"]},{"p":"YYBGG","n":3,"pct":0.13,"cumPct":96.3,"best":"CHOSE","inC":true,"h":0.918,"maxH":1.585,"er":1.67,"mb":2,"ba":"CHOSE","baH":0.918,"t3":[{"w":"CHOSE","h":0.918,"er":1.67,"mb":2,"inC":true,"isA":true},{"w":"THOSE","h":0.918,"er":1.67,"mb":2,"inC":true,"isA":true},{"w":"WHOSE","h":0.918,"er":1.67,"mb":2,"inC":true,"isA":true}],"ans":["CHOSE","THOSE","WHOSE"]},{"p":"GBBYB","n":3,"pct":0.13,"cumPct":96.5,"best":"HASTY","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"HASTY","baH":1.585,"t3":[{"w":"HASTY","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HUMUS","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HUSKY","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HASTY","HUMUS","HUSKY"]},{"p":"GGBBY","n":3,"pct":0.13,"cumPct":96.6,"best":"HOTEL","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"HOTEL","baH":1.585,"t3":[{"w":"HOTEL","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HOVEL","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HOTEN","h":1.585,"er":1.0,"mb":1,"inC":false,"isA":false}],"ans":["HONEY","HOTEL","HOVEL"]},{"p":"YBYBG","n":3,"pct":0.13,"cumPct":96.7,"best":"THERE","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"THERE","baH":1.585,"t3":[{"w":"THERE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"WHERE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"THREE","h":1.585,"er":1.0,"mb":1,"inC":false,"isA":true}],"ans":["RHYME","THERE","WHERE"]},{"p":"BGYBG","n":3,"pct":0.13,"cumPct":96.8,"best":"ROGUE","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"ROGUE","baH":1.585,"t3":[{"w":"ROGUE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"ROUGE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"ROUTE","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ROGUE","ROUGE","ROUTE"]},{"p":"YBYYY","n":3,"pct":0.13,"cumPct":97.0,"best":"SHEAR","inC":true,"h":1.585,"maxH":1.585,"er":1.0,"mb":1,"ba":"SHEAR","baH":1.585,"t3":[{"w":"SHEAR","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SHEER","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"USHER","h":1.585,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHEAR","SHEER","USHER"]},{"p":"BYYGG","n":2,"pct":0.09,"cumPct":97.1,"best":"AROSE","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"AROSE","baH":1.0,"t3":[{"w":"AROSE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PROSE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["AROSE","PROSE"]},{"p":"BBGGB","n":2,"pct":0.09,"cumPct":97.1,"best":"BURST","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"BURST","baH":1.0,"t3":[{"w":"BURST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"FIRST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["BURST","FIRST"]},{"p":"BYBGG","n":2,"pct":0.09,"cumPct":97.2,"best":"CLOSE","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"CLOSE","baH":1.0,"t3":[{"w":"CLOSE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"OBESE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["CLOSE","OBESE"]},{"p":"YYBGB","n":2,"pct":0.09,"cumPct":97.3,"best":"GHOST","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"GHOST","baH":1.0,"t3":[{"w":"GHOST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SLOSH","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["GHOST","SLOSH"]},{"p":"GYBBB","n":2,"pct":0.09,"cumPct":97.4,"best":"HAVOC","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"HAVOC","baH":1.0,"t3":[{"w":"HAVOC","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HIPPO","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HAVOC","HIPPO"]},{"p":"GGYBB","n":2,"pct":0.09,"cumPct":97.5,"best":"HOARD","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"HOARD","baH":1.0,"t3":[{"w":"HOARD","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HONOR","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HOARD","HONOR"]},{"p":"GGYBY","n":2,"pct":0.09,"cumPct":97.6,"best":"HOMER","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"HOMER","baH":1.0,"t3":[{"w":"HOMER","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HOVER","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HOMER","HOVER"]},{"p":"GYYBB","n":2,"pct":0.09,"cumPct":97.7,"best":"HUMOR","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"HUMOR","baH":1.0,"t3":[{"w":"HUMOR","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"HYDRO","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HUMOR","HYDRO"]},{"p":"BYBYY","n":2,"pct":0.09,"cumPct":97.8,"best":"ONSET","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"ONSET","baH":1.0,"t3":[{"w":"ONSET","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"PESTO","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ONSET","PESTO"]},{"p":"YGYBB","n":2,"pct":0.09,"cumPct":97.8,"best":"ROACH","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"ROACH","baH":1.0,"t3":[{"w":"ROACH","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"ROUGH","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ROACH","ROUGH"]},{"p":"BGYGB","n":2,"pct":0.09,"cumPct":97.9,"best":"ROAST","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"ROAST","baH":1.0,"t3":[{"w":"ROAST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"ROOST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ROAST","ROOST"]},{"p":"YBYYG","n":2,"pct":0.09,"cumPct":98.0,"best":"SHARE","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SHARE","baH":1.0,"t3":[{"w":"SHARE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SHIRE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHARE","SHIRE"]},{"p":"YYBYG","n":2,"pct":0.09,"cumPct":98.1,"best":"SHONE","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SHONE","baH":1.0,"t3":[{"w":"SHONE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SHOVE","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHONE","SHOVE"]},{"p":"YYYYB","n":2,"pct":0.09,"cumPct":98.2,"best":"SHORN","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SHORN","baH":1.0,"t3":[{"w":"SHORN","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SHORT","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHORN","SHORT"]},{"p":"YBGYB","n":2,"pct":0.09,"cumPct":98.3,"best":"SHRUB","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SHRUB","baH":1.0,"t3":[{"w":"SHRUB","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SHRUG","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHRUB","SHRUG"]},{"p":"BGYYB","n":2,"pct":0.09,"cumPct":98.4,"best":"SOLAR","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SOLAR","baH":1.0,"t3":[{"w":"SOLAR","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SONAR","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SOLAR","SONAR"]},{"p":"YGBYB","n":2,"pct":0.09,"cumPct":98.4,"best":"SOOTH","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SOOTH","baH":1.0,"t3":[{"w":"SOOTH","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"SOUTH","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SOOTH","SOUTH"]},{"p":"BGGYB","n":2,"pct":0.09,"cumPct":98.5,"best":"SORRY","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"SORRY","baH":1.0,"t3":[{"w":"SORRY","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"TORUS","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SORRY","TORUS"]},{"p":"YYGBB","n":2,"pct":0.09,"cumPct":98.6,"best":"THROB","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"THROB","baH":1.0,"t3":[{"w":"THROB","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"THROW","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["THROB","THROW"]},{"p":"BGGGB","n":2,"pct":0.09,"cumPct":98.7,"best":"TORSO","inC":true,"h":1.0,"maxH":1.0,"er":1.0,"mb":1,"ba":"TORSO","baH":1.0,"t3":[{"w":"TORSO","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true},{"w":"WORST","h":1.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["TORSO","WORST"]},{"p":"YYYBG","n":1,"pct":0.04,"cumPct":98.7,"best":"CHORE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"CHORE","baH":0.0,"t3":[{"w":"CHORE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["CHORE"]},{"p":"BGGBY","n":1,"pct":0.04,"cumPct":98.8,"best":"CORER","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"CORER","baH":0.0,"t3":[{"w":"CORER","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["CORER"]},{"p":"YYBBY","n":1,"pct":0.04,"cumPct":98.8,"best":"EPOCH","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"EPOCH","baH":0.0,"t3":[{"w":"EPOCH","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["EPOCH"]},{"p":"BYGBY","n":1,"pct":0.04,"cumPct":98.9,"best":"ERROR","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"ERROR","baH":0.0,"t3":[{"w":"ERROR","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ERROR"]},{"p":"YYBYY","n":1,"pct":0.04,"cumPct":98.9,"best":"ETHOS","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"ETHOS","baH":0.0,"t3":[{"w":"ETHOS","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ETHOS"]},{"p":"YBYGY","n":1,"pct":0.04,"cumPct":99.0,"best":"FRESH","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"FRESH","baH":0.0,"t3":[{"w":"FRESH","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["FRESH"]},{"p":"GBYBB","n":1,"pct":0.04,"cumPct":99.0,"best":"HAIRY","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HAIRY","baH":0.0,"t3":[{"w":"HAIRY","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HAIRY"]},{"p":"GBGBY","n":1,"pct":0.04,"cumPct":99.0,"best":"HAREM","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HAREM","baH":0.0,"t3":[{"w":"HAREM","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HAREM"]},{"p":"GBGGB","n":1,"pct":0.04,"cumPct":99.1,"best":"HARSH","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HARSH","baH":0.0,"t3":[{"w":"HARSH","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HARSH"]},{"p":"GBBYG","n":1,"pct":0.04,"cumPct":99.1,"best":"HASTE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HASTE","baH":0.0,"t3":[{"w":"HASTE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HASTE"]},{"p":"GBBGY","n":1,"pct":0.04,"cumPct":99.2,"best":"HEIST","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HEIST","baH":0.0,"t3":[{"w":"HEIST","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HEIST"]},{"p":"GYBBY","n":1,"pct":0.04,"cumPct":99.2,"best":"HELLO","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HELLO","baH":0.0,"t3":[{"w":"HELLO","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HELLO"]},{"p":"GYGBY","n":1,"pct":0.04,"cumPct":99.3,"best":"HERON","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HERON","baH":0.0,"t3":[{"w":"HERON","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HERON"]},{"p":"GGBGB","n":1,"pct":0.04,"cumPct":99.3,"best":"HOIST","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HOIST","baH":0.0,"t3":[{"w":"HOIST","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HOIST"]},{"p":"GGGBG","n":1,"pct":0.04,"cumPct":99.4,"best":"HORDE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HORDE","baH":0.0,"t3":[{"w":"HORDE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HORDE"]},{"p":"GGGBB","n":1,"pct":0.04,"cumPct":99.4,"best":"HORNY","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HORNY","baH":0.0,"t3":[{"w":"HORNY","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HORNY"]},{"p":"GGGGG","n":1,"pct":0.04,"cumPct":99.4,"best":"HORSE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HORSE","baH":0.0,"t3":[{"w":"HORSE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HORSE"]},{"p":"GGBGG","n":1,"pct":0.04,"cumPct":99.5,"best":"HOUSE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HOUSE","baH":0.0,"t3":[{"w":"HOUSE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HOUSE"]},{"p":"GBBGB","n":1,"pct":0.04,"cumPct":99.5,"best":"HUSSY","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"HUSSY","baH":0.0,"t3":[{"w":"HUSSY","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["HUSSY"]},{"p":"YBGGB","n":1,"pct":0.04,"cumPct":99.6,"best":"MARSH","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"MARSH","baH":0.0,"t3":[{"w":"MARSH","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["MARSH"]},{"p":"BGBYY","n":1,"pct":0.04,"cumPct":99.6,"best":"NOSEY","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"NOSEY","baH":0.0,"t3":[{"w":"NOSEY","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["NOSEY"]},{"p":"YYYBY","n":1,"pct":0.04,"cumPct":99.7,"best":"OTHER","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"OTHER","baH":0.0,"t3":[{"w":"OTHER","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["OTHER"]},{"p":"BGBGY","n":1,"pct":0.04,"cumPct":99.7,"best":"POESY","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"POESY","baH":0.0,"t3":[{"w":"POESY","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["POESY"]},{"p":"BGYGG","n":1,"pct":0.04,"cumPct":99.7,"best":"ROUSE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"ROUSE","baH":0.0,"t3":[{"w":"ROUSE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["ROUSE"]},{"p":"YYYYG","n":1,"pct":0.04,"cumPct":99.8,"best":"SHORE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"SHORE","baH":0.0,"t3":[{"w":"SHORE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHORE"]},{"p":"YBGYY","n":1,"pct":0.04,"cumPct":99.8,"best":"SHREW","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"SHREW","baH":0.0,"t3":[{"w":"SHREW","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SHREW"]},{"p":"BGBYG","n":1,"pct":0.04,"cumPct":99.9,"best":"SOLVE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"SOLVE","baH":0.0,"t3":[{"w":"SOLVE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["SOLVE"]},{"p":"YBGBG","n":1,"pct":0.04,"cumPct":99.9,"best":"THREE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"THREE","baH":0.0,"t3":[{"w":"THREE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["THREE"]},{"p":"BYGGY","n":1,"pct":0.04,"cumPct":100.0,"best":"VERSO","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"VERSO","baH":0.0,"t3":[{"w":"VERSO","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["VERSO"]},{"p":"BGGGG","n":1,"pct":0.04,"cumPct":100.0,"best":"WORSE","inC":true,"h":0.0,"maxH":0.0,"er":1.0,"mb":1,"ba":"WORSE","baH":0.0,"t3":[{"w":"WORSE","h":0.0,"er":1.0,"mb":1,"inC":true,"isA":true}],"ans":["WORSE"]}];
+    const TRAINABLE = DATA.filter(d => d.p !== "GGGGG");
+    const STORAGE_KEY = "horse_wordle_anki_v2";
+    const DAY_MS = 86400000;
+    const MIN_MS = 60000;
+
+    const DEFAULT_SETTINGS = {
+      newPerDay: 10,
+      maxReviews: 50,
+      learningSteps: [1, 10], // minutes
+      graduatingInterval: 1,  // days
+      easyInterval: 4,        // days
+      startingEase: 2.5,
+      intervalModifier: 1.0,
+      hardMultiplier: 1.2,
+      easyBonus: 1.3,
+      newOrder: "freq"
+    };
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function yesterdayKey() {
+      const d = new Date(Date.now() - DAY_MS);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    let settings = { ...DEFAULT_SETTINGS };
+    let progress = {}; // pattern -> Anki card state
+    let daily = {
+      date: todayKey(),
+      newDone: 0,
+      reviewsDone: 0,
+      streak: 0,
+      lastStudyDate: null,
+      extraNewAllowance: 0
+    };
+    let storageAvailable = false;
+
+    function rollDailyIfNeeded() {
+      const today = todayKey();
+      if (daily.date !== today) {
+        if (daily.lastStudyDate !== yesterdayKey() && daily.lastStudyDate !== today) {
+          daily.streak = 0;
+        }
+        daily.date = today;
+        daily.newDone = 0;
+        daily.reviewsDone = 0;
+        daily.extraNewAllowance = 0;
+      }
+    }
+
+    function recordStudyActivity() {
+      const today = todayKey();
+      if (daily.lastStudyDate !== today) {
+        if (daily.lastStudyDate === yesterdayKey()) daily.streak = (daily.streak || 0) + 1;
+        else daily.streak = 1;
+        daily.lastStudyDate = today;
+      }
+    }
+
+    function checkStorage() {
+      try {
+        const testKey = STORAGE_KEY + "_probe";
+        localStorage.setItem(testKey, "1");
+        storageAvailable = localStorage.getItem(testKey) === "1";
+        localStorage.removeItem(testKey);
+      } catch (e) {
+        storageAvailable = false;
+      }
+      updateStorageBadge();
+    }
+
+    function updateStorageBadge() {
+      const badge = document.getElementById("storage-status-badge");
+      const desc = document.getElementById("storage-status-desc");
+      if (!badge || !desc) return;
+      if (storageAvailable) {
+        badge.textContent = "Auto-save active";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800";
+        desc.textContent = "All SM-2 cards, streaks, and settings automatically save in this browser.";
+      } else {
+        badge.textContent = "Session only";
+        badge.className = "px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800";
+        desc.textContent = "Browser storage is blocked in this preview. Host this file or use Copy Backup / Import Backup to keep daily progress.";
+      }
+    }
+
+    function loadState() {
+      checkStorage();
+      if (!storageAvailable) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.settings) settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+          if (parsed.progress) progress = parsed.progress;
+          if (parsed.daily) daily = { ...daily, ...parsed.daily };
+        }
+      } catch (e) {}
+      rollDailyIfNeeded();
+    }
+
+    function saveState() {
+      if (!storageAvailable) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, progress, daily }));
+      } catch (e) {
+        storageAvailable = false;
+        updateStorageBadge();
+      }
+    }
+
+    function getCardState(p) {
+      return progress[p] || {
+        state: "new",
+        reps: 0,
+        interval: 0,
+        ease: settings.startingEase,
+        due: 0,
+        step: 0,
+        lapses: 0,
+        lastStatus: null
+      };
+    }
+
+    function formatInterval(days, mins = null) {
+      if (mins !== null && mins < 1440) {
+        if (mins < 60) return `${Math.max(1, Math.round(mins))}m`;
+        const h = mins / 60;
+        return h % 1 === 0 ? `${h}h` : `${h.toFixed(1)}h`;
+      }
+      if (days < 1) {
+        const m = Math.round(days * 1440);
+        if (m < 60) return `${Math.max(1, m)}m`;
+        return `${Math.round(m / 60)}h`;
+      }
+      if (days < 30) return `${Math.round(days)}d`;
+      if (days < 365) return `${(days / 30).toFixed(1)}mo`;
+      return `${(days / 365).toFixed(1)}y`;
+    }
+
+    function computeNextState(cur, rating) {
+      const steps = settings.learningSteps.length ? settings.learningSteps : [1, 10];
+      const now = Date.now();
+      const next = { ...cur, lastStatus: rating };
+
+      if (cur.state === "new" || cur.state === "learning" || cur.state === "relearning") {
+        if (rating === "again") {
+          next.state = cur.state === "new" ? "learning" : cur.state;
+          next.step = 0;
+          const m = steps[0];
+          next.due = now + m * MIN_MS;
+          next.interval = 0;
+          return { next, label: `< ${m}m`, requeueNow: true, requeueOffset: 2 };
+        }
+        if (rating === "hard") {
+          next.state = cur.state === "new" ? "learning" : cur.state;
+          let m;
+          if (cur.step === 0 && steps.length >= 2) m = Math.round((steps[0] + steps[1]) / 2);
+          else m = Math.round((steps[Math.min(cur.step, steps.length - 1)]) * 1.5);
+          next.due = now + m * MIN_MS;
+          next.interval = 0;
+          return { next, label: formatInterval(0, m), requeueNow: true, requeueOffset: 4 };
+        }
+        if (rating === "good") {
+          const nextStep = cur.step + 1;
+          if (nextStep < steps.length) {
+            next.state = cur.state === "new" ? "learning" : cur.state;
+            next.step = nextStep;
+            const m = steps[nextStep];
+            next.due = now + m * MIN_MS;
+            next.interval = 0;
+            return { next, label: formatInterval(0, m), requeueNow: true, requeueOffset: 5 };
+          } else {
+            const d = Math.max(1, Math.round(settings.graduatingInterval * settings.intervalModifier));
+            next.state = "review";
+            next.step = 0;
+            next.interval = d;
+            next.reps = (cur.reps || 0) + 1;
+            next.due = now + d * DAY_MS;
+            return { next, label: formatInterval(d), requeueNow: false };
+          }
+        }
+        // easy
+        const d = Math.max(1, Math.round(settings.easyInterval * settings.intervalModifier));
+        next.state = "review";
+        next.step = 0;
+        next.interval = d;
+        next.reps = (cur.reps || 0) + 1;
+        next.due = now + d * DAY_MS;
+        return { next, label: formatInterval(d), requeueNow: false };
+      }
+
+      // REVIEW state (SM-2)
+      const baseInt = Math.max(1, cur.interval || settings.graduatingInterval);
+      if (rating === "again") {
+        next.state = "relearning";
+        next.step = 0;
+        next.lapses = (cur.lapses || 0) + 1;
+        next.ease = Math.max(1.3, Number((cur.ease - 0.2).toFixed(2)));
+        const m = steps[0];
+        next.due = now + m * MIN_MS;
+        next.interval = 0;
+        return { next, label: `< ${m}m`, requeueNow: true, requeueOffset: 2 };
+      }
+      if (rating === "hard") {
+        const d = Math.max(baseInt + 1, Math.round(baseInt * settings.hardMultiplier * settings.intervalModifier));
+        next.ease = Math.max(1.3, Number((cur.ease - 0.15).toFixed(2)));
+        next.interval = d;
+        next.reps = (cur.reps || 0) + 1;
+        next.due = now + d * DAY_MS;
+        return { next, label: formatInterval(d), requeueNow: false };
+      }
+      if (rating === "good") {
+        const d = Math.max(baseInt + 1, Math.round(baseInt * cur.ease * settings.intervalModifier));
+        next.interval = d;
+        next.reps = (cur.reps || 0) + 1;
+        next.due = now + d * DAY_MS;
+        return { next, label: formatInterval(d), requeueNow: false };
+      }
+      // easy
+      const d = Math.max(baseInt + 2, Math.round(baseInt * cur.ease * settings.easyBonus * settings.intervalModifier));
+      next.ease = Number((cur.ease + 0.15).toFixed(2));
+      next.interval = d;
+      next.reps = (cur.reps || 0) + 1;
+      next.due = now + d * DAY_MS;
+      return { next, label: formatInterval(d), requeueNow: false };
+    }
+
+    let currentView = "train";
+    let currentDeck = "today";
+    let deckItems = [];
+    let sessionInitialTotal = 0;
+    let sessionCleared = 0;
+    let currentIndex = 0;
+    let isFlipped = false;
+    let quizMode = false;
+    let isShuffled = false;
+    let coverageChart = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    function getDeckQueue(deckName) {
+      rollDailyIfNeeded();
+      const now = Date.now();
+      if (deckName === "today") {
+        const learning = [];
+        const reviewsDue = [];
+        const news = [];
+
+        for (const d of TRAINABLE) {
+          const cs = getCardState(d.p);
+          if (cs.state === "learning" || cs.state === "relearning") {
+            learning.push(d);
+          } else if (cs.state === "review" && cs.due <= now) {
+            reviewsDue.push(d);
+          } else if (cs.state === "new") {
+            news.push(d);
+          }
+        }
+
+        const remRevCap = Math.max(0, settings.maxReviews - daily.reviewsDone);
+        const remNewCap = Math.max(0, (settings.newPerDay + daily.extraNewAllowance) - daily.newDone);
+
+        if (settings.newOrder === "random") {
+          for (let i = news.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [news[i], news[j]] = [news[j], news[i]];
+          }
+        }
+
+        return [
+          ...learning,
+          ...reviewsDue.slice(0, remRevCap),
+          ...news.slice(0, remNewCap)
+        ];
+      }
+
+      if (deckName === "top12") return [...TRAINABLE.slice(0, 12)];
+      if (deckName === "top30") return [...TRAINABLE.slice(0, 30)];
+      if (deckName === "multi") return TRAINABLE.filter(d => d.n >= 3);
+      if (deckName === "probes") return TRAINABLE.filter(d => !d.inC);
+      return [...TRAINABLE];
+    }
+
+    function buildDeck(deckName) {
+      currentDeck = deckName;
+      deckItems = getDeckQueue(deckName);
+      if (isShuffled) {
+        for (let i = deckItems.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deckItems[i], deckItems[j]] = [deckItems[j], deckItems[i]];
+        }
+      }
+      sessionInitialTotal = deckItems.length;
+      sessionCleared = 0;
+      currentIndex = 0;
+      isFlipped = false;
+
+      document.querySelectorAll("#deck-filters .pill-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.deck === deckName);
+      });
+      renderCard();
+    }
+
+    function updateQueueCounters() {
+      let cNew = 0, cLearn = 0, cRev = 0;
+      deckItems.forEach(d => {
+        const st = getCardState(d.p).state;
+        if (st === "new") cNew++;
+        else if (st === "learning" || st === "relearning") cLearn++;
+        else cRev++;
+      });
+      document.getElementById("cnt-new").textContent = cNew;
+      document.getElementById("cnt-learn").textContent = cLearn;
+      document.getElementById("cnt-review").textContent = cRev;
+      document.getElementById("streak-pill").textContent = `${daily.streak || 0}d streak`;
+
+      const total = sessionInitialTotal || deckItems.length || 1;
+      document.getElementById("bar-good").style.width = `${(sessionCleared / total) * 100}%`;
+      document.getElementById("bar-learn").style.width = `${(cLearn / total) * 100}%`;
+      document.getElementById("bar-new").style.width = `${(cNew / total) * 100}%`;
+    }
+
+    function renderTiles(pattern, sizeClass = "tile-lg") {
+      return pattern.split("").map((ch, i) => `<span class="tile ${sizeClass} tile-${ch}">${START_WORD[i]}</span>`).join("");
+    }
+
+    function renderMiniPattern(pattern) {
+      return pattern.split("").map((ch, i) => `<span class="tile tile-xs tile-${ch}">${START_WORD[i]}</span>`).join("");
+    }
+
+    function renderConstraints(pattern) {
+      const greens = [], yellows = [];
+      for (let i = 0; i < 5; i++) {
+        if (pattern[i] === "G") greens.push(`${START_WORD[i]} at #${i + 1}`);
+        else if (pattern[i] === "Y") yellows.push(`${START_WORD[i]} (not #${i + 1})`);
+      }
+      const parts = [];
+      if (greens.length) parts.push(`<span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">Lock: ${greens.join(", ")}</span>`);
+      if (yellows.length) parts.push(`<span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">Include: ${yellows.join(", ")}</span>`);
+      if (!greens.length && !yellows.length) parts.push(`<span class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-semibold">No letters locked — any valid 5-letter word allowed</span>`);
+      return parts.join("");
+    }
+
+    function renderCard() {
+      updateQueueCounters();
+      const emptyEl = document.getElementById("card-empty");
+      const contEl = document.getElementById("card-container");
+
+      if (!deckItems.length) {
+        emptyEl.classList.remove("hidden");
+        contEl.classList.add("hidden");
+        document.getElementById("deck-counter").textContent = "All done";
+        document.getElementById("sess-today-rev").textContent = daily.reviewsDone;
+        document.getElementById("sess-today-new").textContent = daily.newDone;
+        document.getElementById("sess-streak").textContent = `${daily.streak || 0}d`;
+        document.getElementById("empty-title").textContent =
+          currentDeck === "today" ? "Daily queue complete!" : "Deck complete!";
+        document.getElementById("empty-subtitle").textContent =
+          currentDeck === "today"
+            ? "You finished all due reviews and today's new cards. Come back tomorrow or add extra new cards below."
+            : "Every card in this deck graduated from the session queue.";
+        document.getElementById("btn-study-ahead").classList.toggle("hidden", currentDeck !== "today");
+        document.getElementById("btn-prev").disabled = true;
+        document.getElementById("btn-next").disabled = true;
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      contEl.classList.remove("hidden");
+
+      const item = deckItems[currentIndex];
+      const cs = getCardState(item.p);
+      document.getElementById("deck-counter").textContent = `Card ${currentIndex + 1} of ${deckItems.length}`;
+      document.getElementById("btn-prev").disabled = currentIndex === 0;
+      document.getElementById("btn-next").disabled = currentIndex >= deckItems.length - 1;
+
+      const statusBadge = document.getElementById("card-badge-status");
+      if (cs.state === "new") {
+        statusBadge.textContent = "New";
+        statusBadge.className = "px-2.5 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800";
+      } else if (cs.state === "learning" || cs.state === "relearning") {
+        statusBadge.textContent = cs.state === "relearning" ? "Relearning" : "Learning";
+        statusBadge.className = "px-2.5 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-800";
+      } else {
+        statusBadge.textContent = `Review (${formatInterval(cs.interval)})`;
+        statusBadge.className = "px-2.5 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-800";
+      }
+      document.getElementById("card-badge-ease").textContent =
+        cs.state === "new" ? "" : `Ease ${Math.round(cs.ease * 100)}%`;
+
+      document.getElementById("card-badge-freq").textContent =
+        `${item.n} ${item.n === 1 ? "answer" : "answers"} · ${item.pct.toFixed(1)}%`;
+
+      document.getElementById("card-tiles").innerHTML = renderTiles(item.p, "tile-lg");
+      document.getElementById("card-constraints").innerHTML = renderConstraints(item.p);
+
+      const quizForm = document.getElementById("quiz-form");
+      const quizInput = document.getElementById("quiz-input");
+      const quizFeedback = document.getElementById("quiz-feedback");
+      if (quizMode && !isFlipped) {
+        quizForm.classList.remove("hidden");
+        quizInput.value = "";
+        quizFeedback.textContent = "";
+        setTimeout(() => quizInput.focus(), 50);
+      } else {
+        quizForm.classList.add("hidden");
+      }
+
+      const btnFlip = document.getElementById("btn-flip");
+      const back = document.getElementById("card-back");
+      if (isFlipped) {
+        btnFlip.innerHTML = `Hide Answer <span class="text-slate-400 font-normal ml-1">(Space)</span>`;
+        back.classList.remove("hidden");
+      } else {
+        btnFlip.innerHTML = `Show Answer <span class="text-slate-400 font-normal ml-1">(Space)</span>`;
+        back.classList.add("hidden");
+      }
+
+      document.getElementById("ans-word").textContent = item.best;
+      const typeBadge = document.getElementById("ans-type-badge");
+      if (item.inC) {
+        typeBadge.textContent = "Valid Answer";
+        typeBadge.className = "px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800";
+      } else {
+        typeBadge.textContent = "Probe Word";
+        typeBadge.className = "px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800";
+      }
+
+      document.getElementById("ans-entropy").textContent = item.h.toFixed(3);
+      document.getElementById("ans-exprem").textContent = item.er.toFixed(item.n <= 2 ? 0 : 1);
+      document.getElementById("ans-maxb").textContent = item.mb;
+
+      const altBox = document.getElementById("ans-alt-box");
+      if (!item.inC) {
+        altBox.classList.remove("hidden");
+        document.getElementById("ans-alt-best").textContent = item.best;
+        document.getElementById("ans-alt-word").textContent = `${item.ba} (H=${item.baH.toFixed(3)})`;
+      } else {
+        altBox.classList.add("hidden");
+      }
+
+      document.getElementById("ans-top3").innerHTML = item.t3.map((cand, idx) => `
+        <div class="bg-white border ${idx === 0 ? 'border-emerald-300' : 'border-slate-200'} rounded-lg px-3 py-2 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold text-slate-400 mr-1">#${idx + 1}</span>
+            <span class="font-extrabold tracking-wider text-slate-900 text-sm">${cand.w}</span>
+            <span class="block text-[10px] font-medium ${cand.inC ? 'text-emerald-700' : 'text-amber-700'}">
+              ${cand.inC ? 'Possible answer' : cand.isA ? 'Wordle answer (eliminated)' : 'Allowed guess'}
+            </span>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold text-slate-800">${cand.h.toFixed(3)} b</div>
+            <div class="text-[10px] text-slate-400">E=${cand.er.toFixed(1)}</div>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("ans-rem-label").textContent =
+        item.n <= 20 ? `All ${item.n} Possible ${item.n === 1 ? "Answer" : "Answers"}` : `Sample Possible Answers (first 20 of ${item.n})`;
+      document.getElementById("ans-rem-list").innerHTML = item.ans.map(w =>
+        `<span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded bg-white border border-slate-200 text-slate-700">${w}</span>`
+      ).join("");
+
+      // Live Anki interval labels
+      ["again", "hard", "good", "easy"].forEach(r => {
+        const res = computeNextState(cs, r);
+        document.getElementById(`int-${r}`).textContent = res.label;
+      });
+    }
+
+    function flipCard() {
+      if (!deckItems.length) return;
+      isFlipped = !isFlipped;
+      renderCard();
+    }
+
+    function rateCard(rating) {
+      if (!deckItems.length) return;
+      rollDailyIfNeeded();
+      recordStudyActivity();
+
+      const item = deckItems[currentIndex];
+      const cur = getCardState(item.p);
+      const { next, label, requeueNow, requeueOffset } = computeNextState(cur, rating);
+
+      if (cur.state === "new") daily.newDone++;
+      if (cur.state === "review") daily.reviewsDone++;
+
+      progress[item.p] = next;
+      saveState();
+
+      if (requeueNow) {
+        const [removed] = deckItems.splice(currentIndex, 1);
+        const offset = Math.min(requeueOffset || 2, deckItems.length);
+        const insertAt = Math.min(currentIndex + offset, deckItems.length);
+        deckItems.splice(insertAt, 0, removed);
+        if (currentIndex >= deckItems.length) currentIndex = 0;
+        showToast(`${item.best} scheduled in ${label}`);
+      } else {
+        sessionCleared++;
+        deckItems.splice(currentIndex, 1);
+        if (currentIndex >= deckItems.length) currentIndex = 0;
+        showToast(`Next review for ${item.best}: ${label}`);
+      }
+
+      isFlipped = false;
+      renderCard();
+    }
+
+    function checkHardMode(guess, pattern) {
+      for (let i = 0; i < 5; i++) {
+        if (pattern[i] === "G" && guess[i] !== START_WORD[i]) {
+          return `Hard mode: position ${i + 1} must be ${START_WORD[i]}.`;
+        }
+        if (pattern[i] === "Y" && !guess.includes(START_WORD[i])) {
+          return `Hard mode: guess must include ${START_WORD[i]}.`;
+        }
+      }
+      return null;
+    }
+
+    function formatDueRelative(cs) {
+      if (cs.state === "new") return "New";
+      const diff = cs.due - Date.now();
+      if (diff <= 0) return "Due now";
+      if (diff < DAY_MS) {
+        const m = Math.ceil(diff / MIN_MS);
+        return m < 60 ? `in ${m}m` : `in ${Math.round(m / 60)}h`;
+      }
+      return `in ${formatInterval(diff / DAY_MS)}`;
+    }
+
+    function renderExplorer() {
+      const q = document.getElementById("explore-search").value.trim().toUpperCase();
+      const probesOnly = document.getElementById("explore-probes-only").checked;
+      const sortBy = document.getElementById("explore-sort").value;
+
+      let rows = DATA.filter(d => {
+        if (probesOnly && d.inC) return false;
+        if (!q) return true;
+        return d.p.includes(q) || d.best.includes(q) || d.ba.includes(q);
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === "entropy") return b.h - a.h || b.n - a.n;
+        if (sortBy === "pattern") return a.p.localeCompare(b.p);
+        if (sortBy === "due") {
+          const da = getCardState(a.p).due || Number.MAX_SAFE_INTEGER;
+          const db = getCardState(b.p).due || Number.MAX_SAFE_INTEGER;
+          return da - db;
+        }
+        return b.n - a.n;
+      });
+
+      const tbody = document.getElementById("explore-tbody");
+      tbody.innerHTML = rows.map(d => {
+        const cs = getCardState(d.p);
+        const isSolved = d.p === "GGGGG";
+        let stHtml = `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 text-blue-700">New</span>`;
+        if (cs.state === "learning" || cs.state === "relearning") {
+          stHtml = `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-800">${cs.state === "relearning" ? "Relearn" : "Learn"}</span>`;
+        } else if (cs.state === "review") {
+          stHtml = `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Review</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-4 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <div class="flex gap-0.5">${renderMiniPattern(d.p)}</div>
+                <span class="text-[11px] font-mono text-slate-400">${d.p}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">
+              ${d.n} <span class="text-slate-400 font-normal">(${d.pct.toFixed(1)}%)</span>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="font-extrabold tracking-wider text-slate-900">${d.best}</span>
+              ${!d.inC ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800">probe</span>` : ""}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${d.h.toFixed(3)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${isSolved ? '<span class="text-xs font-semibold text-emerald-700">Solved!</span>' : stHtml}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-500">${isSolved ? "—" : formatDueRelative(cs)}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              ${isSolved ? '' : `<button data-jump="${d.p}" class="jump-btn px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 hover:bg-slate-900 hover:text-white transition" type="button">Study</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("explore-count").textContent = `Showing ${rows.length} of ${DATA.length} patterns`;
+      tbody.querySelectorAll(".jump-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pat = btn.dataset.jump;
+          switchView("train");
+          isShuffled = false;
+          document.getElementById("btn-shuffle").textContent = "Shuffle";
+          currentDeck = "all";
+          deckItems = [...TRAINABLE];
+          sessionInitialTotal = deckItems.length;
+          sessionCleared = 0;
+          currentIndex = Math.max(0, deckItems.findIndex(x => x.p === pat));
+          isFlipped = false;
+          document.querySelectorAll("#deck-filters .pill-btn").forEach(b => {
+            b.classList.toggle("active", b.dataset.deck === "all");
+          });
+          renderCard();
+        });
+      });
+    }
+
+    function renderStats() {
+      rollDailyIfNeeded();
+      updateStorageBadge();
+      let graduated = 0, covAnswers = 0;
+      TRAINABLE.forEach(d => {
+        const cs = getCardState(d.p);
+        if (cs.state === "review") {
+          graduated++;
+          covAnswers += d.n;
+        }
+      });
+      document.getElementById("stat-mastered").textContent = `${graduated} / ${TRAINABLE.length}`;
+      document.getElementById("stat-coverage").textContent = `${((covAnswers / 2315) * 100).toFixed(1)}%`;
+      document.getElementById("stat-streak").textContent = `${daily.streak || 0} ${daily.streak === 1 ? "day" : "days"}`;
+      document.getElementById("stat-today").textContent = `${daily.reviewsDone} / ${settings.maxReviews}`;
+
+      const ctx = document.getElementById("coverage-chart").getContext("2d");
+      const top50 = TRAINABLE.slice(0, 50);
+      if (coverageChart) coverageChart.destroy();
+      coverageChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: top50.map((_, i) => i + 1),
+          datasets: [{
+            label: "Cumulative % of Wordle Answers",
+            data: top50.map(d => d.cumPct),
+            borderColor: "#538d4e",
+            backgroundColor: "rgba(83, 141, 78, 0.12)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: items => {
+                  const idx = items[0].dataIndex;
+                  return `#${idx + 1}: ${top50[idx].p} → ${top50[idx].best}`;
+                },
+                label: item => `${item.parsed.y}% cumulative coverage`
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: "Top N Most Frequent Patterns" } },
+            y: { min: 0, max: 100, ticks: { callback: v => v + "%" } }
+          }
+        }
+      });
+    }
+
+    function populateSettingsForm() {
+      document.getElementById("set-new-per-day").value = settings.newPerDay;
+      document.getElementById("set-max-reviews").value = settings.maxReviews;
+      document.getElementById("set-steps").value = settings.learningSteps.join(", ");
+      document.getElementById("set-new-order").value = settings.newOrder;
+      document.getElementById("set-grad-int").value = settings.graduatingInterval;
+      document.getElementById("set-easy-int").value = settings.easyInterval;
+      document.getElementById("set-ease").value = Math.round(settings.startingEase * 100);
+      document.getElementById("set-int-mod").value = Math.round(settings.intervalModifier * 100);
+      document.getElementById("set-hard-mult").value = Math.round(settings.hardMultiplier * 100);
+      document.getElementById("set-easy-bonus").value = Math.round(settings.easyBonus * 100);
+    }
+
+    function switchView(view) {
+      currentView = view;
+      ["train", "explore", "stats", "settings"].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
+        const tab = document.getElementById(`tab-${v}`);
+        tab.classList.toggle("active", v === view);
+        tab.classList.toggle("text-slate-600", v !== view);
+      });
+      if (view === "explore") renderExplorer();
+      if (view === "stats") renderStats();
+      if (view === "settings") populateSettingsForm();
+    }
+
+    // Event bindings
+    document.getElementById("tab-train").addEventListener("click", () => switchView("train"));
+    document.getElementById("tab-explore").addEventListener("click", () => switchView("explore"));
+    document.getElementById("tab-stats").addEventListener("click", () => switchView("stats"));
+    document.getElementById("tab-settings").addEventListener("click", () => switchView("settings"));
+
+    document.querySelectorAll("#deck-filters .pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => buildDeck(btn.dataset.deck));
+    });
+
+    document.getElementById("btn-study-ahead").addEventListener("click", () => {
+      daily.extraNewAllowance = (daily.extraNewAllowance || 0) + 5;
+      saveState();
+      buildDeck("today");
+      showToast("Added 5 extra new cards for today!");
+    });
+    document.getElementById("btn-restart-deck").addEventListener("click", () => buildDeck("top12"));
+
+    document.getElementById("btn-shuffle").addEventListener("click", () => {
+      isShuffled = !isShuffled;
+      document.getElementById("btn-shuffle").textContent = isShuffled ? "Unshuffle" : "Shuffle";
+      buildDeck(currentDeck);
+      showToast(isShuffled ? "Queue shuffled" : "Queue sorted");
+    });
+
+    document.getElementById("btn-mode-toggle").addEventListener("click", () => {
+      quizMode = !quizMode;
+      document.getElementById("btn-mode-toggle").textContent = quizMode ? "Mode: Quiz" : "Mode: Flip";
+      renderCard();
+    });
+
+    document.getElementById("btn-flip").addEventListener("click", flipCard);
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      if (currentIndex > 0) { currentIndex--; isFlipped = false; renderCard(); }
+    });
+    document.getElementById("btn-next").addEventListener("click", () => {
+      if (currentIndex < deckItems.length - 1) { currentIndex++; isFlipped = false; renderCard(); }
+    });
+
+    document.querySelectorAll(".rate-btn").forEach(btn => {
+      btn.addEventListener("click", () => rateCard(btn.dataset.rate));
+    });
+
+    document.getElementById("quiz-form").addEventListener("submit", e => {
+      e.preventDefault();
+      if (!deckItems.length) return;
+      const item = deckItems[currentIndex];
+      const guess = document.getElementById("quiz-input").value.trim().toUpperCase();
+      const fb = document.getElementById("quiz-feedback");
+      if (!/^[A-Z]{5}$/.test(guess)) {
+        fb.textContent = "Enter exactly 5 letters.";
+        fb.className = "text-xs font-semibold text-rose-600";
+        return;
+      }
+      const hmErr = checkHardMode(guess, item.p);
+      if (hmErr) {
+        fb.textContent = hmErr;
+        fb.className = "text-xs font-semibold text-amber-700";
+        return;
+      }
+      const topIdx = item.t3.findIndex(c => c.w === guess);
+      isFlipped = true;
+      renderCard();
+      if (topIdx === 0) showToast("Exact #1 optimal match!");
+      else if (topIdx > 0) showToast(`#${topIdx + 1} optimal word (${guess}).`);
+      else showToast(`Guessed ${guess} — optimal is ${item.best}.`);
+    });
+
+    document.getElementById("explore-search").addEventListener("input", renderExplorer);
+    document.getElementById("explore-probes-only").addEventListener("change", renderExplorer);
+    document.getElementById("explore-sort").addEventListener("change", renderExplorer);
+
+    document.getElementById("settings-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const parsedSteps = document.getElementById("set-steps").value
+        .split(",")
+        .map(s => parseInt(s.trim(), 10))
+        .filter(n => !isNaN(n) && n >= 1 && n <= 1440);
+      settings = {
+        newPerDay: Math.max(1, Math.min(131, parseInt(document.getElementById("set-new-per-day").value, 10) || 10)),
+        maxReviews: Math.max(5, Math.min(500, parseInt(document.getElementById("set-max-reviews").value, 10) || 50)),
+        learningSteps: parsedSteps.length ? parsedSteps : [1, 10],
+        newOrder: document.getElementById("set-new-order").value === "random" ? "random" : "freq",
+        graduatingInterval: Math.max(1, Math.min(30, parseInt(document.getElementById("set-grad-int").value, 10) || 1)),
+        easyInterval: Math.max(1, Math.min(60, parseInt(document.getElementById("set-easy-int").value, 10) || 4)),
+        startingEase: Math.max(1.3, Math.min(4.0, (parseFloat(document.getElementById("set-ease").value) || 250) / 100)),
+        intervalModifier: Math.max(0.5, Math.min(2.0, (parseFloat(document.getElementById("set-int-mod").value) || 100) / 100)),
+        hardMultiplier: Math.max(1.0, Math.min(1.5, (parseFloat(document.getElementById("set-hard-mult").value) || 120) / 100)),
+        easyBonus: Math.max(1.0, Math.min(2.0, (parseFloat(document.getElementById("set-easy-bonus").value) || 130) / 100))
+      };
+      saveState();
+      showToast("Anki options saved!");
+      switchView("train");
+      buildDeck("today");
+    });
+
+    document.getElementById("btn-reset-settings").addEventListener("click", () => {
+      settings = { ...DEFAULT_SETTINGS };
+      saveState();
+      populateSettingsForm();
+      showToast("Defaults restored.");
+    });
+
+    document.getElementById("btn-export-progress").addEventListener("click", () => {
+      const payload = JSON.stringify({ settings, progress, daily });
+      const fallback = () => {
+        const ta = document.createElement("textarea");
+        ta.value = payload;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Backup JSON copied!");
+        } catch (err) {
+          document.getElementById("import-box").classList.remove("hidden");
+          document.getElementById("import-textarea").value = payload;
+          showToast("Copy backup from the box below.");
+        }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(() => showToast("Backup JSON copied!")).catch(fallback);
+      } else {
+        fallback();
+      }
+    });
+
+    document.getElementById("btn-toggle-import").addEventListener("click", () => {
+      document.getElementById("import-box").classList.toggle("hidden");
+    });
+    document.getElementById("btn-cancel-import").addEventListener("click", () => {
+      document.getElementById("import-box").classList.add("hidden");
+    });
+    document.getElementById("btn-apply-import").addEventListener("click", () => {
+      const raw = document.getElementById("import-textarea").value.trim();
+      if (!raw) return showToast("Paste backup JSON first.");
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.progress === "object") {
+          if (parsed.settings) settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+          progress = parsed.progress || {};
+          if (parsed.daily) daily = { ...daily, ...parsed.daily };
+          rollDailyIfNeeded();
+          saveState();
+          document.getElementById("import-box").classList.add("hidden");
+          document.getElementById("import-textarea").value = "";
+          renderStats();
+          showToast("Backup loaded!");
+        } else {
+          showToast("Invalid backup format.");
+        }
+      } catch (e) {
+        showToast("Could not parse JSON backup.");
+      }
+    });
+
+    document.getElementById("btn-reset-progress").addEventListener("click", () => {
+      progress = {};
+      daily = { date: todayKey(), newDone: 0, reviewsDone: 0, streak: 0, lastStudyDate: null, extraNewAllowance: 0 };
+      saveState();
+      renderStats();
+      buildDeck(currentDeck);
+      showToast("All progress reset.");
+    });
+
+    document.addEventListener("keydown", e => {
+      if (currentView !== "train") return;
+      if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        flipCard();
+      } else if (e.key === "ArrowLeft") {
+        if (currentIndex > 0) { currentIndex--; isFlipped = false; renderCard(); }
+      } else if (e.key === "ArrowRight") {
+        if (currentIndex < deckItems.length - 1) { currentIndex++; isFlipped = false; renderCard(); }
+      } else if (isFlipped && e.key === "1") rateCard("again");
+      else if (isFlipped && e.key === "2") rateCard("hard");
+      else if (isFlipped && e.key === "3") rateCard("good");
+      else if (isFlipped && e.key === "4") rateCard("easy");
+    });
+
+    loadState();
+    buildDeck("today");
+  </script>
+</body>
+</html>
